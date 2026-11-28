@@ -21,7 +21,19 @@ for old, new in main_replacements.items():
     if old not in s:
         raise SystemExit("MainActivity analysis-to-creator anchor missing: " + old)
     s = s.replace(old, new.replace(chr(92) + "n", chr(10)), 1)
-s = s.replace('import androidx.compose.foundation.clickable', 'import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll', 1)
+# Add scrolling imports after the package declaration. The upstream MainActivity
+# does not necessarily import clickable, so anchoring to that import can silently
+# leave the new creator screen uncompilable.
+required_imports = [
+    'import androidx.compose.foundation.rememberScrollState',
+    'import androidx.compose.foundation.verticalScroll',
+]
+for required in required_imports:
+    if required not in s:
+        package_end = s.find('\n', s.find('package '))
+        if package_end < 0:
+            raise SystemExit("MainActivity package declaration missing")
+        s = s[:package_end + 1] + required + '\n' + s[package_end + 1:]
 main.write_text(s, encoding='utf-8')
 shutil.copyfile('scripts/ProjectBuilder.kt', root / 'ProjectBuilder.kt')
 
