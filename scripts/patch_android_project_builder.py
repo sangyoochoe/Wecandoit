@@ -13,14 +13,16 @@ main_replacements = {
     'listOf(MobileTab.ANALYZE, MobileTab.AI, MobileTab.SETTINGS)':
         'listOf(MobileTab.ANALYZE, MobileTab.CREATE, MobileTab.AI, MobileTab.SETTINGS)',
     'MobileTab.TOOLS -> LazyColumn(':
-        'MobileTab.CREATE -> Column(Modifier.fillMaxSize().padding(padding)) { ProjectBuilderScreen(activity, aiSettings, fileLabel, analysisContext, onSettings = { activeTab = MobileTab.SETTINGS }) }\\n                MobileTab.TOOLS -> LazyColumn(',
+        'MobileTab.CREATE -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) { ProjectBuilderScreen(activity, aiSettings, fileLabel, analysisContext, onSettings = { activeTab = MobileTab.SETTINGS }) }\n                MobileTab.TOOLS -> LazyColumn(',
     'AnalysisResultView(analysisResult)':
-        'AnalysisResultView(analysisResult)\\n                                    Spacer(Modifier.height(12.dp))\\n                                    Button(onClick = { activeTab = MobileTab.CREATE }, modifier = Modifier.fillMaxWidth(), enabled = analysisContext.isNotBlank()) { Text("이 분석 결과로 앱 만들기") }'
+        'AnalysisResultView(analysisResult)\n                                    Spacer(Modifier.height(12.dp))\n                                    Button(onClick = { activeTab = MobileTab.CREATE }, modifier = Modifier.fillMaxWidth(), enabled = analysisContext.isNotBlank()) { Text("이 분석 결과로 앱 만들기") }'
 }
 for old, new in main_replacements.items():
     if old not in s:
         raise SystemExit("MainActivity analysis-to-creator anchor missing: " + old)
     s = s.replace(old, new, 1)
+if 'import androidx.compose.foundation.rememberScrollState' not in s:
+    s = s.replace('import androidx.compose.foundation.clickable', 'import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll', 1)
 main.write_text(s, encoding='utf-8')
 shutil.copyfile('scripts/ProjectBuilder.kt', root / 'ProjectBuilder.kt')
 
