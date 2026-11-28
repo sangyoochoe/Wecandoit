@@ -20,7 +20,7 @@ main_replacements = {
 for old, new in main_replacements.items():
     if old not in s:
         raise SystemExit("MainActivity analysis-to-creator anchor missing: " + old)
-    s = s.replace(old, new, 1)
+    s = s.replace(old, new.replace(chr(92) + "n", chr(10)), 1)
 if 'import androidx.compose.foundation.rememberScrollState' not in s:
     s = s.replace('import androidx.compose.foundation.clickable', 'import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.rememberScrollState\nimport androidx.compose.foundation.verticalScroll', 1)
 main.write_text(s, encoding='utf-8')
