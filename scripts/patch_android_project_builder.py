@@ -5,6 +5,23 @@ import re
 root = Path('craft-anything-android/app/src/main/java/ai/storyteller/craftanything')
 main = root / 'MainActivity.kt'
 s = main.read_text(encoding='utf-8')
+
+# Connect the selected APK analysis evidence to the general app creator.
+main_replacements = {
+    'ANALYZE("홈", "⌂"), TOOLS("분석 도구", "⌘"), AI("AI", "✦"), SETTINGS("설정", "⚙")':
+        'ANALYZE("홈", "⌂"), CREATE("앱 만들기", "＋"), TOOLS("분석 도구", "⌘"), AI("AI", "✦"), SETTINGS("설정", "⚙")',
+    'listOf(MobileTab.ANALYZE, MobileTab.AI, MobileTab.SETTINGS)':
+        'listOf(MobileTab.ANALYZE, MobileTab.CREATE, MobileTab.AI, MobileTab.SETTINGS)',
+    'MobileTab.TOOLS -> LazyColumn(':
+        'MobileTab.CREATE -> Column(Modifier.fillMaxSize().padding(padding)) { ProjectBuilderScreen(activity, aiSettings, fileLabel, analysisContext, onSettings = { activeTab = MobileTab.SETTINGS }) }\\n                MobileTab.TOOLS -> LazyColumn(',
+    'AnalysisResultView(analysisResult)':
+        'AnalysisResultView(analysisResult)\\n                                    Spacer(Modifier.height(12.dp))\\n                                    Button(onClick = { activeTab = MobileTab.CREATE }, modifier = Modifier.fillMaxWidth(), enabled = analysisContext.isNotBlank()) { Text("이 분석 결과로 앱 만들기") }'
+}
+for old, new in main_replacements.items():
+    if old not in s:
+        raise SystemExit("MainActivity analysis-to-creator anchor missing: " + old)
+    s = s.replace(old, new, 1)
+main.write_text(s, encoding='utf-8')
 shutil.copyfile('scripts/ProjectBuilder.kt', root / 'ProjectBuilder.kt')
 
 # ProjectBuilder.kt embeds shell scripts in Kotlin raw strings. Escape shell
