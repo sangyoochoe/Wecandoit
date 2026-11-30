@@ -69,7 +69,7 @@ replacements = {
         'Text("예: 비슷한 앱 만들기, 다크 모드 추가, 로그인 개선, 디자인 현대화")',
     'Text("① 참고자료 (원본 분석 근거)"':
         'Text("① 선택한 앱의 분석 결과"',
-    'var request by remember { mutableStateOf("선택한 앱의 분석 결과를 참고해 핵심 사용 흐름을 이해하기 쉽게 개선한 새로운 Android 앱을 만들어 주세요. 원본 코드와 이미지는 복사하지 마세요.") }':
+    'var request by remember { mutableStateOf("참고 게임의 진행 방식은 참고하되 캐릭터와 배경은 새롭게 만들고 모바일 세로 화면에 맞춰 주세요.") }':
         'var request by remember { mutableStateOf("이 앱의 핵심 기능을 참고해 비슷한 새 앱을 만들어 줘. 화면 디자인은 더 현대적으로 개선해 줘.") }',
     'var projectName by remember { mutableStateOf("MyGame") }':
         'var projectName by remember { mutableStateOf("MyApp") }',
