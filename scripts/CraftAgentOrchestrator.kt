@@ -60,7 +60,7 @@ internal class CraftAgentOrchestrator(
                 }
                 recordStructuralCheck("initial_source", "초기 소스 구조 검사 통과. Gradle/에뮬레이터 검증 미실행.")
                 evaluate(0, maxRounds, targetScore, study, initial.getOrThrow(),
-                    buildPrompt(study), reviewPrompt, evaluatePrompt, -1, onStage, onComplete)
+                    buildPrompt(study), reviewPrompt, evaluatePrompt, onStage, onComplete)
             }
         }
     }
@@ -68,7 +68,7 @@ internal class CraftAgentOrchestrator(
     private fun evaluate(
         round: Int, maxRounds: Int, target: Int, study: String, fileCount: Int,
         projectContext: String, reviewPrompt: (String, String, Int) -> String,
-        evaluatePrompt: (String, String, Int) -> String, previousScore: Int,
+        evaluatePrompt: (String, String, Int) -> String,
         onStage: (String) -> Unit, onComplete: (Result<Outcome>) -> Unit
     ) {
         onStage("Check · 목표 대비 품질 평가 $round/$maxRounds")
@@ -119,7 +119,7 @@ internal class CraftAgentOrchestrator(
                 }
                 recordStructuralCheck("refine_source_$next", "개선 소스 구조 검사 통과. Gradle/에뮬레이터 검증 미실행.")
                 evaluate(next, maxRounds, target, study, saved.getOrThrow(), projectContext,
-                    reviewPrompt, evaluatePrompt, review.score, onStage, onComplete)
+                    reviewPrompt, evaluatePrompt, onStage, onComplete)
             }
         }
     }
