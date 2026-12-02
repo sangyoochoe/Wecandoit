@@ -94,7 +94,7 @@ internal class CraftAgentOrchestrator(
                 finish(fileCount, round, study, review, target, true, onComplete)
                 return@assessment
             }
-            if (round >= maxRounds || (previousScore >= 0 && review.score <= previousScore)) {
+            if (round >= maxRounds) {
                 finish(fileCount, round, study, review, target, false, onComplete)
                 return@assessment
             }
