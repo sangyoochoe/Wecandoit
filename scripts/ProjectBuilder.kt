@@ -286,17 +286,17 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
 마지막에 실제로 실행하지 않은 테스트·빌드는 실행했다고 말하지 말고 README에 확인 방법을 적어라. 설명 없이 JSON 하나만 출력: {"name":"프로젝트명","files":[{"path":"상대경로","content":"파일 전체 내용"}]}. 최대 30개 파일, 총 2MiB 이내. JSON 이스케이프를 지켜라."""
     }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("목표 달성형 앱 제작", style = MaterialTheme.typography.headlineSmall)
+        Text("새 게임 만들기", style = MaterialTheme.typography.headlineSmall)
         Text("참고자료 분석과 새 기능 요구사항을 분리해 독립적인 Android 프로젝트를 만듭니다. 원본 APK는 실행하지 않습니다.", style = MaterialTheme.typography.bodySmall)
         Card(shape = RoundedCornerShape(16.dp)) { Column(Modifier.padding(14.dp)) {
-            Text("① 기존 앱 분석 근거", style = MaterialTheme.typography.titleMedium)
+            Text("① 참고자료 (원본 분석 근거)", style = MaterialTheme.typography.titleMedium)
             Text(referenceName.ifBlank { "선택한 APK 없음" })
             Text(if (referenceEvidence.isBlank()) "홈에서 APK 분석을 먼저 실행하세요." else "분석 정보 ${referenceEvidence.length}자 준비됨")
         } }
         Text("② 분석 근거에 대한 추가 설명", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(referenceNotes, { referenceNotes = it }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("참고자료에 대한 설명(선택)") })
         OutlinedTextField(projectName, { projectName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("새 게임 이름") })
-        Text("③ 새 앱의 목표와 요구사항", style = MaterialTheme.typography.labelLarge)
+        Text("③ 새 프로젝트에 원하는 기능", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("새로 만들 기능·디자인 요구사항") })
         Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("제작 방식", style = MaterialTheme.typography.titleSmall)
