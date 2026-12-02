@@ -250,6 +250,10 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     var message by remember { mutableStateOf("") }
     var count by remember { mutableIntStateOf(0) }
     var reviewRoundsCompleted by remember { mutableIntStateOf(0) }
+    var targetPercent by remember { mutableIntStateOf(95) }
+    var finalAiScore by remember { mutableIntStateOf(0) }
+    var targetReached by remember { mutableStateOf(false) }
+    var remainingIssues by remember { mutableStateOf(emptyList<String>()) }
     var busy by remember { mutableStateOf(false) }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) { busy = true; activity.lifecycleScope.launch {
@@ -273,7 +277,7 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
 분석 모드: ${if (deepAnalysis) "심층 분석" else "간편 분석"}
 독립 제작 모드: ${if (cleanRoom) "클린룸(원본 코드·리소스 복사 금지)" else "기능 아이디어 참고(복제 금지 원칙 유지)"}
 기존 프로젝트: ${existing.take(30000)}
-개선 반복: $round / 3
+개선 반복: $round / 목표 점수 도달 또는 안전 한도 10회
 이번 점검 목표: 파일 간 패키지명·Manifest·Gradle 플러그인과 의존성·진입 Activity·Compose 사용·리소스 참조를 서로 대조하고, 발견한 문제를 실제 코드에서 고친다. 빌드 로그나 기기 실행 결과가 제공되지 않았다면 컴파일·실행 성공 여부는 미확인으로 남긴다.
 아이콘 설계 규칙: 앱 아이콘을 프로젝트마다 기본 템플릿이나 임의의 로봇·별·문자 아이콘으로 재사용하지 마라. Study에서 파악한 앱의 핵심 목적, 주요 사용자 행동, 장르·업무 맥락, 시각적 분위기와 선택한 UI 스타일(색상, 형태 언어, 대비, 모서리, 밀도)을 바탕으로 이 프로젝트만의 아이콘 콘셉트를 먼저 정하고 README에 디자인 근거를 기록하라. 작은 크기에서도 알아볼 수 있는 단일 상징 중심으로 단순화하고 전경과 배경의 대비, adaptive icon 안전 영역을 지켜라. 앱 내부 아이콘도 같은 형태 언어와 선 굵기·모서리 규칙을 따르고 기능 의미와 맞는 아이콘을 사용하라. 외부 상표나 기존 앱 로고를 모방하지 마라. 반드시 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml(adaptive icon), app/src/main/res/drawable/ic_launcher_foreground.xml(108x108 viewport의 VectorDrawable path), app/src/main/res/values/ic_launcher_background.xml(color resource), app/src/main/res/mipmap-anydpi/ic_launcher.xml(Android 7 이하용 단순 VectorDrawable fallback)을 만들고 Manifest의 android:icon이 해당 아이콘 리소스를 참조하게 하라. 전경의 핵심 상징은 adaptive icon 중앙 안전영역 안에 배치하고 가장자리 잘림을 피하라. README에 아이콘 콘셉트, 상징의 의미, UI 색상·형태 규칙과 연결한 이유를 기록하라. round icon을 별도 지정하면 같은 콘셉트로 제공하라.
 아이콘 시각 검증 규칙: app/src/androidTest/java 아래에 AndroidJUnit4 기반 LauncherIconRenderingTest를 추가하라. InstrumentationRegistry.targetContext.packageManager.getApplicationIcon(packageName)으로 실제 패키징된 앱 아이콘을 가져와 Drawable을 Bitmap/Canvas에 32dp, 40dp, 48dp 크기로 각각 렌더링하고 PNG를 context.getExternalFilesDir(null)/icon-review 아래에 저장하라. 테스트는 모든 이미지가 생성되고 알파가 완전히 비어 있지 않은지 확인하라. app/build.gradle.kts에는 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"와 androidx.test:runner, androidx.test.ext:junit 의존성을 추가하라. README에 캡처 이미지는 자동 미적 평가가 아니라 작은 크기에서의 수동 디자인 검토용이라고 명시하라.
@@ -282,17 +286,17 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
 마지막에 실제로 실행하지 않은 테스트·빌드는 실행했다고 말하지 말고 README에 확인 방법을 적어라. 설명 없이 JSON 하나만 출력: {"name":"프로젝트명","files":[{"path":"상대경로","content":"파일 전체 내용"}]}. 최대 30개 파일, 총 2MiB 이내. JSON 이스케이프를 지켜라."""
     }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("새 게임 만들기", style = MaterialTheme.typography.headlineSmall)
+        Text("목표 달성형 앱 제작", style = MaterialTheme.typography.headlineSmall)
         Text("참고자료 분석과 새 기능 요구사항을 분리해 독립적인 Android 프로젝트를 만듭니다. 원본 APK는 실행하지 않습니다.", style = MaterialTheme.typography.bodySmall)
         Card(shape = RoundedCornerShape(16.dp)) { Column(Modifier.padding(14.dp)) {
-            Text("① 참고자료 (원본 분석 근거)", style = MaterialTheme.typography.titleMedium)
+            Text("① 기존 앱 분석 근거", style = MaterialTheme.typography.titleMedium)
             Text(referenceName.ifBlank { "선택한 APK 없음" })
             Text(if (referenceEvidence.isBlank()) "홈에서 APK 분석을 먼저 실행하세요." else "분석 정보 ${referenceEvidence.length}자 준비됨")
         } }
-        Text("② 참고자료에 대한 내 설명", style = MaterialTheme.typography.labelLarge)
+        Text("② 분석 근거에 대한 추가 설명", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(referenceNotes, { referenceNotes = it }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("참고자료에 대한 설명(선택)") })
         OutlinedTextField(projectName, { projectName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("새 게임 이름") })
-        Text("③ 새 프로젝트에 원하는 기능", style = MaterialTheme.typography.labelLarge)
+        Text("③ 새 앱의 목표와 요구사항", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("새로 만들 기능·디자인 요구사항") })
         Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("제작 방식", style = MaterialTheme.typography.titleSmall)
@@ -305,6 +309,9 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
                 Text("클린룸 제작 (원본 코드·이미지 복사 금지)")
             }
         } }
+        Text("목표 달성 기준: ${targetPercent}%", style = MaterialTheme.typography.titleMedium)
+        Slider(value = targetPercent.toFloat(), onValueChange = { targetPercent = it.toInt().coerceIn(70, 100) }, valueRange = 70f..100f, steps = 29, enabled = !busy)
+        Text("AI가 소스를 검토해 목표에 접근하도록 최대 10회 개선합니다. 실제 빌드·실행 점수는 별도 검증이 필요합니다.", style = MaterialTheme.typography.bodySmall)
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("AI 연결 설정") }
         Button(enabled = !busy && request.isNotBlank(), onClick = {
             if (settings.model.isBlank()) { stage = "AI 모델을 설정하세요."; return@Button }
@@ -325,18 +332,33 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
             orchestrator.create(
                 studyPrompt = studyPrompt,
                 buildPrompt = { notes -> prompt(false) + "\\n\\nStudy 분석 결과(참고자료에서 확인한 근거):\\n" + notes.take(16000) },
-                reviewPrompt = { _, notes, round ->
-                    prompt(true, round) + "\\n\\n오케스트레이터 Study 결과:\\n" + notes.take(12000)
+                reviewPrompt = { context, notes, round ->
+                    prompt(true, round) + "\\n\\n오케스트레이터 Study 결과:\\n" + notes.take(12000) + "\\n\\n직전 검토 및 수정 지시:\\n" + context.take(16000)
                 },
-                reviewRounds = 3,
+                evaluatePrompt = { _, notes, target ->
+                    """너는 독립적인 앱 품질 평가자다. 아래 목표, Study 근거, 생성된 전체 프로젝트를 검토하라.
+목표 점수: $target/100
+사용자 요구사항: $request
+Study 근거: ${notes.take(12000)}
+프로젝트 파일: ${store.context().take(42000)}
+평가 기준: 요구 기능 충족 30점, 핵심 흐름·상태 처리 20점, UI/UX·접근성 15점, 아키텍처·유지보수성 15점, 오류·빈 상태·보안 10점, 테스트·빌드 준비도 10점.
+근거가 없는 기능은 구현된 것으로 점수화하지 마라. 소스만 보고 실제 빌드·실행·성능·기기 호환성을 통과했다고 판단하지 마라. 미검증 영역은 issues에 남겨라.
+반환은 JSON만: {"score":0,"issues":["구체적인 수정 과제"],"strengths":["근거가 확인된 강점"]}. score는 AI의 소스 검토 추정치이며 실제 테스트 점수가 아니다.
+"""
+                },
+                targetScore = targetPercent,
+                maxRounds = 10,
                 onStage = { stage = it },
                 onComplete = { result ->
                     busy = false
                     result.onSuccess {
                         count = it.fileCount
                         reviewRoundsCompleted = it.reviewRounds
-                        stage = "Study·Build·Check·Refine 완료 · 소스 ${it.fileCount}개 · 실제 빌드 미검증"
-                        message = "단일 오케스트레이터가 4단계를 순서대로 진행했습니다. 소스 구조 검사는 통과했지만 Gradle 빌드와 기기 실행은 아직 하지 않았습니다."
+                        finalAiScore = it.aiReviewScore
+                        targetReached = it.targetReached
+                        remainingIssues = it.remainingIssues
+                        stage = if (it.targetReached) "AI 검토 목표 도달 · ${it.aiReviewScore}% · 실제 빌드 미검증" else "개선 중단 · ${it.aiReviewScore}% / 목표 ${it.targetScore}% · 실제 빌드 미검증"
+                        message = "AI 소스 검토 추정치입니다. Gradle 빌드, 에뮬레이터 실행 및 실제 기능 테스트는 아직 수행하지 않았습니다. 남은 과제: ${it.remainingIssues.joinToString(" / ").take(1000)}"
                     }.onFailure {
                         stage = "에이전트 실행 실패: ${it.message}"
                         message = it.message ?: "실행 실패"
@@ -350,7 +372,8 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
         Text("현재 상태: $stage", color = MaterialTheme.colorScheme.primary)
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
         if (count > 0) {
-            Text("저장된 파일: ${count}개 · AI 자체 점검 반복: ${reviewRoundsCompleted}/3")
+            Text("저장된 파일: ${count}개 · AI 검토 추정치: ${finalAiScore}% · 개선 반복: ${reviewRoundsCompleted}/10 · 목표: ${targetPercent}%")
+            Text(if (targetReached) "AI 소스 검토 기준 목표 도달 (실제 APK 품질 검증 전)" else "목표 미달 또는 개선 정체 (실제 APK 품질 검증 전)", color = MaterialTheme.colorScheme.primary)
             Text("AI 자체 점검은 소스 검토이며 실제 컴파일·기기 실행 테스트가 아닙니다. 내보낸 프로젝트는 build-apk.sh 또는 GitHub Actions에서 별도로 빌드해야 합니다.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
