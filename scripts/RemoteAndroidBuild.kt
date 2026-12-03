@@ -130,6 +130,11 @@ internal class RemoteAndroidBuild(private val context: Context) {
                         val step = steps.getJSONObject(j)
                         if (step.optString("conclusion") == "failure") append("실패 단계: ").append(step.optString("name")).append("\n")
                     }
+                    if (job.optString("conclusion") == "failure") {
+                        val jobId = job.optLong("id")
+                        val logText = runCatching { downloadJobLog("/repos/$owner/$repo/actions/jobs/$jobId/logs", token) }.getOrDefault("")
+                        if (logText.isNotBlank()) append("\\n--- 실패 job 로그 발췌 ---\\n").append(logText.takeLast(24000)).append("\\n")
+                    }
                 }
             }
             return ResultInfo(runId, status, conclusion, null, summary.ifBlank { "GitHub Actions 빌드 실패" })
@@ -157,6 +162,39 @@ internal class RemoteAndroidBuild(private val context: Context) {
         zipFile.delete()
         val apk = output.walkTopDown().firstOrNull { it.isFile && it.extension.equals("apk", true) }
         return ResultInfo(runId, status, conclusion, apk, "빌드·에뮬레이터 검증 성공. APK: ${apk?.name ?: "없음"}")
+    }
+
+    private fun downloadJobLog(path: String, token: String): String {
+        val first = URL("https://api.github.com$path").openConnection() as HttpURLConnection
+        first.instanceFollowRedirects = false
+        first.setRequestProperty("Authorization", "Bearer $token")
+        first.setRequestProperty("Accept", "application/vnd.github+json")
+        val code = first.responseCode
+        val location = first.getHeaderField("Location")
+        first.disconnect()
+        if (code !in 300..399 || location.isNullOrBlank()) return ""
+        val second = URL(location).openConnection() as HttpURLConnection
+        second.connectTimeout = 20000
+        second.readTimeout = 60000
+        if (second.responseCode != 200) { second.disconnect(); return "" }
+        val bytes = second.inputStream.use { it.readBytes() }
+        second.disconnect()
+        val output = StringBuilder()
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (!entry.isDirectory) {
+                    val buffer = ByteArray(8192)
+                    while (output.length < 50000) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        output.append(String(buffer, 0, count, Charsets.UTF_8))
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+        return output.toString().takeLast(30000)
     }
 
     private fun downloadArtifact(path: String, token: String, target: File) {
