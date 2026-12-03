@@ -14,6 +14,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -353,9 +355,36 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
                         activity.lifecycleScope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
-                                        activity.runOnUiThread { remoteBuildMessage = progress }
+                                    var attempt = 1
+                                    var buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
+                                        activity.runOnUiThread { remoteBuildMessage = "빌드 시도 $attempt/3 · $progress" }
                                     }
+                                    while (buildResult.conclusion != "success" && buildResult.status == "completed" && attempt < 3) {
+                                        val failedDetails = buildResult.details.takeLast(24000)
+                                        activity.runOnUiThread { remoteBuildMessage = "실제 빌드 오류 수집 완료 · AI 자동 수정 $attempt/2 진행 중…" }
+                                        val repairPrompt = """너는 Android Gradle 빌드 오류를 수정하는 코딩 에이전트다.
+사용자 요구사항: $request
+프로젝트 파일(현재 저장본): ${store.context().take(42000)}
+실제 GitHub Actions 실패 로그:
+$failedDetails
+
+로그에 나타난 컴파일/Gradle/Android Emulator 오류를 근거로 문제를 수정하라.
+실패하지 않은 기능과 사용자 요구는 보존하고, 새 기능을 임의로 추가하지 마라.
+실행하지 않은 검사는 통과했다고 말하지 마라.
+반환은 설명 없이 JSON 하나만: {"name":"프로젝트명","files":[{"path":"상대경로","content":"파일 전체 내용"}]}.
+기존 프로젝트 전체 파일을 다시 제공하되 최대 30개, 총 2MiB 이내로 유지하라."""
+                                        val repaired = suspendCoroutine<String> { continuation ->
+                                            activity.askAi(null, settings, repairPrompt, "", false) { response ->
+                                                continuation.resume(response)
+                                            }
+                                        }
+                                        store.save(repaired)
+                                        attempt += 1
+                                        buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
+                                            activity.runOnUiThread { remoteBuildMessage = "AI 수정 후 빌드 시도 $attempt/3 · $progress" }
+                                        }
+                                    }
+                                    buildResult
                                 }
                             }
                             remoteBuildBusy = false
