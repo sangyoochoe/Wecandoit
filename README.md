@@ -10,7 +10,7 @@ The workflow checks out the upstream parser source at a fixed commit so the same
 
 ## Android engine port status
 
-The verified upstream workflow contract, Android blockers, and implementation/test gates are documented in [docs/ANDROID_ENGINE_PORT_STATUS.md](docs/ANDROID_ENGINE_PORT_STATUS.md). The Android creator now has an experimental target-driven Study → Build → AI review → Refine loop. Its percentage is an AI source-review estimate only; the full remote Gradle/emulator evidence loop is not yet connected. See [docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md](docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md). Do not treat an AI review target as a verified APK quality score.
+The verified upstream workflow contract, Android blockers, and implementation/test gates are documented in [docs/ANDROID_ENGINE_PORT_STATUS.md](docs/ANDROID_ENGINE_PORT_STATUS.md). The Android creator now has an experimental target-driven Study → Build → AI review → Refine loop and an optional GitHub Actions remote build path. The remote path uploads a project to a dedicated empty repository, dispatches Gradle/emulator validation, and retrieves the APK artifact. The percentage remains an AI source-review estimate, not a verified APK quality score. See [docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md](docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md) and [docs/REMOTE_ANDROID_BUILD.md](docs/REMOTE_ANDROID_BUILD.md).
 
 ## Current Android scope
 
