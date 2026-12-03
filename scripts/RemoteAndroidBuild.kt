@@ -49,9 +49,19 @@ internal class RemoteAndroidBuild(private val context: Context) {
         val repository = check(repoCode, repoText, 200..200, "저장소 확인")
         val defaultBranch = repository.optString("default_branch", "main").ifBlank { "main" }
         val (contentsCode, contentsText) = request("GET", "/repos/$owner/$repo/contents?ref=$defaultBranch", token)
+        var isWecandoitRepo = false
         if (contentsCode == 200) {
-            val contents = runCatching { org.json.JSONArray(contentsText) }.getOrNull()
-            require(contents != null && contents.length() == 0) { "안전상 비어 있는 전용 저장소만 사용할 수 있습니다. 기존 파일이 있는 저장소는 덮어쓰지 않습니다." }
+            val (markerCode, markerText) = request("GET", "/repos/$owner/$repo/contents/.wecandoit-project?ref=$defaultBranch", token)
+            if (markerCode == 200) {
+                val marker = check(markerCode, markerText, 200..200, "프로젝트 저장소 확인")
+                val markerBody = runCatching {
+                    String(Base64.decode(marker.optString("content").replace("\\n", ""), Base64.DEFAULT), Charsets.UTF_8)
+                }.getOrDefault("")
+                isWecandoitRepo = markerBody.startsWith("Wecandoit generated Android project")
+            }
+            require(isWecandoitRepo) {
+                "안전상 비어 있는 전용 저장소 또는 Wecandoit이 이전에 생성한 저장소만 사용할 수 있습니다. 다른 저장소 파일은 덮어쓰지 않습니다."
+            }
         } else if (contentsCode != 404) {
             check(contentsCode, contentsText, 200..200, "저장소 파일 목록 확인")
         }
@@ -74,6 +84,13 @@ internal class RemoteAndroidBuild(private val context: Context) {
                 .put("message", "Wecandoit: add generated Android project ($relative)")
                 .put("content", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
                 .put("branch", defaultBranch)
+            val (existingCode, existingText) = request("GET", "/repos/$owner/$repo/contents/$relative?ref=$defaultBranch", token)
+            if (existingCode == 200) {
+                val existing = check(existingCode, existingText, 200..200, "기존 파일 확인: $relative")
+                payload.put("sha", existing.getString("sha"))
+            } else if (existingCode != 404) {
+                check(existingCode, existingText, 200..200, "기존 파일 확인: $relative")
+            }
             val (code, text) = request("PUT", "/repos/$owner/$repo/contents/$relative", token, payload)
             check(code, text, 200..201, "파일 업로드: $relative")
         }
