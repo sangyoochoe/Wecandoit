@@ -1,0 +1,30 @@
+# Remote Android build and emulator validation
+
+## Current implementation
+
+The app creator now includes an optional GitHub Actions build path:
+
+1. Generate and structurally preflight an Android project locally.
+2. Ask the user for a dedicated, empty GitHub repository and a GitHub Personal Access Token (PAT).
+3. Upload project files using the GitHub Contents API. The workflow file is uploaded last.
+4. Dispatch `.github/workflows/android.yml` using the GitHub Actions workflow-dispatch API.
+5. Poll the run, collect failed job/step summaries, and on success download the validation artifact.
+6. Extract the APK from the artifact and let the user save it through Android's document picker.
+
+The generated workflow runs Gradle unit tests, builds the debug APK, starts an Android Emulator, runs connected instrumentation tests, installs and launches the app, captures a smoke-test screenshot, and uploads the APK plus screenshots.
+
+## Security boundaries
+
+- The user supplies their own GitHub PAT. It is kept only in the current Compose screen state and cleared after the remote operation; it is not written to app preferences or project files.
+- Recommended fine-grained token permissions: Contents read/write, Actions read/write, Workflows write, and Metadata read. A classic PAT generally needs `repo` and `workflow` scopes.
+- Use a dedicated empty repository. The app refuses a repository whose root already contains files; it does not overwrite existing repository contents.
+- The repository may be private. The PAT must have access to it.
+- The generated project is sent to GitHub. The user must choose a repository they control and understand that source code and build logs will be processed by GitHub Actions.
+- GitHub Actions logs and artifacts can contain source/build output. Do not put secrets in generated source code.
+- The token is cleared from the screen state after the attempt. Do not paste a PAT into chat or commit it to source.
+
+## What is and is not proven
+
+A successful run proves that the project passed the configured Gradle tasks and the configured emulator smoke/instrumentation tests in GitHub's emulator environment. The launch screenshot proves only that the launcher activity started; it does not prove every requested feature works or that the UI is visually correct. A successful CI emulator run is not a Galaxy Z Fold real-device test.
+
+The app currently collects run status and failure step summaries. The next iteration should attach full Gradle failure logs and emulator screenshots to the AI Refine prompt, then repeat the build/test cycle with a bounded retry budget. Until that is implemented, remote build failures are reported to the user but are not yet automatically repaired from real build logs.
