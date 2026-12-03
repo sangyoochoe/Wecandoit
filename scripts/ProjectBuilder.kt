@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -228,6 +229,7 @@ The app performs a structural preflight only. Only a successful GitHub Actions b
         } ?: error("저장 위치를 열 수 없습니다.")
     }
     fun exists() = root.exists()
+    fun rootDir(): File = root
 }
 
 @Composable
@@ -254,6 +256,27 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     var finalAiScore by remember { mutableIntStateOf(0) }
     var targetReached by remember { mutableStateOf(false) }
     var remainingIssues by remember { mutableStateOf(emptyList<String>()) }
+    var githubOwner by remember { mutableStateOf("") }
+    var githubRepo by remember { mutableStateOf("") }
+    var githubToken by remember { mutableStateOf("") }
+    var remoteBuildBusy by remember { mutableStateOf(false) }
+    var remoteBuildMessage by remember { mutableStateOf("") }
+    var remoteApk by remember { mutableStateOf<File?>(null) }
+    val apkExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
+        val apk = remoteApk
+        if (uri != null && apk != null) {
+            activity.lifecycleScope.launch {
+                val copied = runCatching {
+                    withContext(Dispatchers.IO) {
+                        activity.contentResolver.openOutputStream(uri)?.use { out -> apk.inputStream().use { it.copyTo(out) } }
+                            ?: error("APK 저장 위치를 열 수 없습니다.")
+                    }
+                }
+                remoteBuildMessage = copied.fold({ "APK 저장 완료" }, { "APK 저장 실패: ${it.message}" })
+            }
+        }
+    }
+
     var busy by remember { mutableStateOf(false) }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) { busy = true; activity.lifecycleScope.launch {
@@ -312,6 +335,50 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
         Text("목표 달성 기준: ${targetPercent}%", style = MaterialTheme.typography.titleMedium)
         Slider(value = targetPercent.toFloat(), onValueChange = { targetPercent = it.toInt().coerceIn(70, 100) }, valueRange = 70f..100f, steps = 29, enabled = !busy)
         Text("AI가 소스를 검토해 목표에 접근하도록 최대 10회 개선합니다. 실제 빌드·실행 점수는 별도 검증이 필요합니다.", style = MaterialTheme.typography.bodySmall)
+
+        Card(shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("실제 Android 빌드 · 에뮬레이터 검증", style = MaterialTheme.typography.titleMedium)
+                Text("생성 프로젝트를 사용자가 지정한 비어 있는 전용 GitHub 저장소에 올리고, GitHub Actions에서 Gradle 빌드와 Android Emulator 실행을 수행합니다. 기존 저장소 파일은 덮어쓰지 않습니다.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(githubOwner, { githubOwner = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("GitHub 사용자명 또는 조직") })
+                OutlinedTextField(githubRepo, { githubRepo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("비어 있는 전용 저장소 이름") })
+                OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub PAT (화면에 숨김)") })
+                Text("필요 권한: Contents 읽기/쓰기, Actions 읽기/쓰기, Workflows 쓰기. 토큰은 이 화면의 임시 상태에만 보관하며 저장하지 않습니다.", style = MaterialTheme.typography.bodySmall)
+                Button(enabled = !busy && !remoteBuildBusy && store.exists() && githubOwner.isNotBlank() && githubRepo.isNotBlank() && githubToken.isNotBlank(),
+                    onClick = {
+                        remoteBuildBusy = true
+                        remoteApk = null
+                        remoteBuildMessage = "원격 빌드 준비 중…"
+                        activity.lifecycleScope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
+                                        activity.runOnUiThread { remoteBuildMessage = progress }
+                                    }
+                                }
+                            }
+                            remoteBuildBusy = false
+                            githubToken = ""
+                            result.onSuccess { info ->
+                                remoteApk = info.apk
+                                remoteBuildMessage = "Run #${info.runId} · ${info.status} · ${info.conclusion ?: "진행 중"}\n${info.details}"
+                                stage = if (info.conclusion == "success" && info.apk != null) "실제 Gradle·에뮬레이터 검증 성공" else "원격 빌드 결과 확인 필요"
+                            }.onFailure {
+                                remoteBuildMessage = "원격 빌드 실패: ${it.message}"
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (remoteBuildBusy) "원격 빌드·검증 진행 중…" else "④ GitHub에 올리고 실제 빌드·검증")
+                }
+                if (remoteApk != null) {
+                    Text("빌드 APK 준비 완료: ${remoteApk?.name}", color = MaterialTheme.colorScheme.primary)
+                    OutlinedButton(onClick = { apkExportPicker.launch("${projectName.ifBlank { "MyApp" }}-debug.apk") }, modifier = Modifier.fillMaxWidth()) {
+                        Text("검증된 APK 저장")
+                    }
+                }
+                if (remoteBuildMessage.isNotBlank()) Text(remoteBuildMessage, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("AI 연결 설정") }
         Button(enabled = !busy && request.isNotBlank(), onClick = {
             if (settings.model.isBlank()) { stage = "AI 모델을 설정하세요."; return@Button }
