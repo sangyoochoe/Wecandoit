@@ -54,6 +54,7 @@ private class GeneratedProjectStore(private val activity: MainActivity) {
             .put("createdAt", System.currentTimeMillis())
             .put("status", "SOURCE_READY")
         File(staging, "CRAFT_PROJECT.json").writeText(manifest.toString(2))
+        File(staging, ".wecandoit-project").writeText("Wecandoit generated Android project\\n")
         val backup = File(activity.filesDir, "generated-project-backup")
         backup.deleteRecursively()
         if (root.exists()) check(root.renameTo(backup)) { "기존 프로젝트를 백업할 수 없습니다." }
