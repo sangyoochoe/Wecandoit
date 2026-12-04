@@ -1,6 +1,9 @@
 package ai.storyteller.craftanything
 
 import android.net.Uri
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -112,6 +115,40 @@ private class BrowserGameProjectStore(private val activity: MainActivity) {
         } ?: error("저장 위치를 열 수 없습니다.")
     }
 
+
+    suspend fun importFourViewSheet(uri: Uri): Int = withContext(Dispatchers.IO) {
+        val source = activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: error("이미지를 읽을 수 없습니다.")
+        require(source.width >= 40 && source.height >= 12 && source.width % 4 == 0) { "1×4 가로 배열의 4방향 PNG가 필요합니다." }
+        val pw = source.width / 4
+        fun fg(c:Int):Boolean { if(Color.alpha(c)<128)return false; return !(Color.red(c)>238&&Color.green(c)>238&&Color.blue(c)>238) }
+        val panels=(0..3).map { Bitmap.createBitmap(source,it*pw,0,pw,source.height) }
+        fun crop(b:Bitmap):Bitmap { var x0=b.width;var y0=b.height;var x1=-1;var y1=-1
+            for(y in 0 until b.height)for(x in 0 until b.width)if(fg(b.getPixel(x,y))){x0=minOf(x0,x);y0=minOf(y0,y);x1=maxOf(x1,x);y1=maxOf(y1,y)}
+            require(x1>=x0&&y1>=y0){"4개 패널 모두 흰색/투명 배경과 구분되는 그림이 있어야 합니다."}
+            return Bitmap.createBitmap(b,x0,y0,x1-x0+1,y1-y0+1)
+        }
+        val (top,side,front,back)=panels.map(::crop)
+        val l=top.height;val w=top.width;val h=side.height
+        require(l in 4..256&&w in 4..256&&h in 4..256&&l.toLong()*w*h<=4_000_000){"모델 크기 초과: 각 축 4~256px, 총 4M voxel 이하"}
+        fun mask(b:Bitmap,x:Int,y:Int,ow:Int,oh:Int)=fg(b.getPixel((x.toLong()*b.width/ow).toInt().coerceIn(0,b.width-1),(y.toLong()*b.height/oh).toInt().coerceIn(0,b.height-1)))
+        fun color(b:Bitmap,x:Int,y:Int,ow:Int,oh:Int)=b.getPixel((x.toLong()*b.width/ow).toInt().coerceIn(0,b.width-1),(y.toLong()*b.height/oh).toInt().coerceIn(0,b.height-1))
+        val strip=Bitmap.createBitmap(w*h,l,Bitmap.Config.ARGB_8888)
+        for(z in 0 until h){val row=h-1-z;for(y in 0 until l)for(x in 0 until w){
+            if(mask(top,x,y,w,l)&&mask(side,y,row,l,h)&&(mask(front,x,row,w,h)||mask(back,x,row,w,h)))
+                strip.setPixel(z*w+x,y,color(top,x,y,w,l))
+        }}
+        check(root.mkdirs()||root.isDirectory){"프로젝트 폴더 생성 실패"}
+        File(root,"sprite-stack.png").outputStream().use{strip.compress(Bitmap.CompressFormat.PNG,100,it)}
+        File(root,"sprite-stack.json").writeText(JSONObject().put("width",w).put("length",l).put("slices",h).put("algorithm","four-view visual hull intersection").toString(2))
+        File(root,"sprite-stack-viewer.html").writeText(spriteStackViewerHtml())
+        h
+    }
+
+    private fun spriteStackViewerHtml() = """<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wecandoit Sprite Stack</title>
+<style>body{margin:0;background:#151923;color:#eef2ff;font:15px system-ui;display:grid;place-items:center;min-height:100vh}main{width:min(94vw,760px)}canvas{width:100%;image-rendering:pixelated;background:#252e40;border-radius:12px}label{display:block;margin:12px}</style>
+<main><h2>Sprite Stacking · Turntable</h2><canvas id="v" width="640" height="480"></canvas><label>회전 <input id="a" type="range" min="0" max="360" value="0"></label><label>카메라 기울기 <input id="p" type="range" min="40" max="100" value="75"></label><small>4방향 실루엣 교차 기반 2.5D 레이어 미리보기입니다.</small></main>
+<script>const c=document.querySelector('#v'),g=c.getContext('2d'),a=document.querySelector('#a'),p=document.querySelector('#p'),im=new Image();let n=0,w=0,h=0;Promise.all([fetch('sprite-stack.json').then(r=>r.json()),new Promise(ok=>{im.onload=ok;im.src='sprite-stack.png'})]).then(([m])=>{n=m.slices;w=m.width;h=m.length;draw()});function draw(){g.clearRect(0,0,640,480);const ang=+a.value*Math.PI/180,sc=Math.min(7,360/Math.max(w,h));for(let z=0;z<n;z++){g.save();g.translate(320,380-z*sc*.72);g.scale(sc,sc*(+p.value/100));g.rotate(ang);g.imageSmoothingEnabled=false;g.drawImage(im,z*w,0,w,h,-(w-1)/2,-(h-1)/2,w,h);g.restore()}requestAnimationFrame(draw)}</script></html>"""
+
     fun exists() = root.isDirectory
 }
 
@@ -134,6 +171,18 @@ internal fun BrowserGameBuilderScreen(
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("대기 중") }
     var fileCount by remember { mutableStateOf(0) }
+    var spriteStatus by remember { mutableStateOf("4방향 시트 미등록") }
+    var spriteBusy by remember { mutableStateOf(false) }
+
+    val spritePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            spriteBusy = true
+            runCatching { store.importFourViewSheet(uri) }
+                .onSuccess { spriteStatus = "변환 완료 · $it 레이어 · sprite-stack.png 저장" }
+                .onFailure { spriteStatus = "변환 실패: ${it.message}" }
+            spriteBusy = false
+        }
+    }
 
     val exportPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip")
@@ -217,6 +266,17 @@ Android가 아닌 브라우저에서 실행되는 독립 웹 프로젝트를 생
             }
         ) {
             Text(if (busy) "생성 중…" else "브라우저 게임 프로젝트 생성")
+        }
+        Card {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Sprite Stacking 에셋 변환", style = MaterialTheme.typography.titleMedium)
+                Text("TOP · SIDE · FRONT · BACK 순서의 1×4 PNG를 가져오면 실루엣 교차 방식으로 레이어 PNG와 회전 뷰어를 생성합니다.")
+                Button(enabled = !busy && !spriteBusy, onClick = { spritePicker.launch("image/*") }) {
+                    Text(if (spriteBusy) "변환 중…" else "4방향 모델 시트 가져오기")
+                }
+                Text(spriteStatus, style = MaterialTheme.typography.bodySmall)
+                Text("흰색/투명 배경, 동일 너비 4분할 시트 지원. 고급 팔레트·round·bevel·노멀맵은 미포함.", style = MaterialTheme.typography.bodySmall)
+            }
         }
         Button(
             enabled = !busy && store.exists(),
