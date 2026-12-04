@@ -22,3 +22,8 @@ Wecandoit's Browser 3D Game screen includes a first, native Android implementati
 ## Upstream attribution
 
 The technique and reference workflow are based on Daniel White's MIT-licensed Sprite Stacking project: https://github.com/danielwh2/sprite-stacking. The upstream MIT license is preserved at third_party/sprite-stacking/LICENSE. The Android converter and compact viewer in Wecandoit are an independent, limited implementation and do not copy the upstream viewer or Python implementation.
+
+
+## Validation status
+
+Android CI is the required compile gate for the in-app integration. A successful compile does not replace a real-device import/export test or visual review of the generated sprite.
