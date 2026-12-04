@@ -431,6 +431,28 @@ $failedDetails
             busy = true
             message = ""
             workflow.begin(referenceName, referenceEvidence + "\\n" + referenceNotes)
+            workflow.saveGoal(
+                listOf(
+                    CraftGoalEvaluator.Requirement(
+                        id = "user_goal",
+                        area = CraftGoalEvaluator.Area.REQUIRED_FEATURES,
+                        priority = CraftGoalEvaluator.Priority.MUST,
+                        weight = 90.0,
+                        acceptanceCriteria = "사용자가 요청한 기능과 변경사항이 구현되고, 각 요구사항별 인수 테스트가 통과해야 합니다.",
+                        hardGate = true
+                    ),
+                    CraftGoalEvaluator.Requirement(
+                        id = "android_build_validation",
+                        area = CraftGoalEvaluator.Area.BUILD_AND_TEST_READINESS,
+                        priority = CraftGoalEvaluator.Priority.MUST,
+                        weight = 10.0,
+                        acceptanceCriteria = "Gradle 빌드, 구성된 단위/계측 테스트 및 에뮬레이터 스모크 검증이 통과하고 APK artifact가 생성되어야 합니다.",
+                        hardGate = true
+                    )
+                ),
+                targetPercent
+            )
+            goalEvaluation = workflow.goalEvaluation()
             val studyPrompt = """너는 단일 Craft Anything 오케스트레이터가 지휘하는 Study 전문가다.
 참고자료와 사용자 요구사항을 섞지 말고 분리해서 분석하라.
 참고자료 이름: ${referenceName.ifBlank { "없음" }}
