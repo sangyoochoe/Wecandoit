@@ -101,6 +101,7 @@ internal object CraftGoalEvaluator {
                     val attainment = latest.attainment.coerceIn(0.0, 100.0) / 100.0
                     earned += requirement.weight * attainment
                     covered += requirement.weight
+                    if (requirement.hardGate && attainment < 1.0) failedGates += requirement.id
                 }
                 Outcome.FAILED -> {
                     covered += requirement.weight
@@ -120,7 +121,9 @@ internal object CraftGoalEvaluator {
         }
 
         val total = requirements.sumOf(Requirement::weight)
-        val score = ((earned / total) * 100.0).roundToInt().coerceIn(0, 100)
+        // Score only the evaluated portion; coverage is shown separately so a
+        // small, easy subset cannot masquerade as a fully verified project.
+        val score = if (covered > 0.0) ((earned / covered) * 100.0).roundToInt().coerceIn(0, 100) else null
         val coverage = ((covered / total) * 100.0).roundToInt().coerceIn(0, 100)
         val gatesPassed = failedGates.isEmpty() && unknownGates.isEmpty()
         return Result(
