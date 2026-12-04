@@ -140,11 +140,14 @@ These states must not be collapsed into a single AI percentage.
 
 ## Delivery roadmap
 
-### Phase A — Evidence-backed scoring (next)
-- Add requirement/acceptance-criteria schema and persistent run IDs.
-- Add weighted score + coverage + hard-gate calculations.
-- Label current AI score as AI review estimate only.
-- Add deterministic unit tests for weighting, unknowns, missing evidence and critical gates.
+### Phase A — Evidence-backed scoring
+- [x] Add a deterministic Kotlin scoring core with requirement IDs, priority, weights, acceptance criteria and explicit evidence outcomes.
+- [x] Calculate verified score separately from verification coverage; unknown/unexecuted checks do not earn points or coverage.
+- [x] Treat missing/unknown/failed MUST requirements as hard-gate blockers; a partial score cannot pass a hard gate.
+- [x] Define and validate the six default area weights (30/20/15/15/10/10).
+- [ ] Persist versioned ProjectGoal and requirement-linked evidence in the run ledger.
+- [ ] Wire the scoring core into the UI and completion state; current displayed percentage remains AI source-review estimate only.
+- [ ] Add deterministic automated tests for weighting, unknowns, missing evidence and critical gates.
 
 ### Phase B — Android validation adapters
 - Turn remote workflow output into typed build/test/emulator evidence.
@@ -174,4 +177,4 @@ These states must not be collapsed into a single AI percentage.
 
 The current Android branch has an experimental Study/Build/AI source-review/Refine loop, a target percentage control and a GitHub Actions remote build path. The latest Wecandoit Android CI run for PR #2 commit 12d97ff53f0906cf1b1d8b23e81baa515c987839 completed successfully. That CI validates the Wecandoit app build, not the generated project's remote workflow.
 
-The current project score is still an AI source-review estimate. The generated project's remote Gradle/emulator workflow requires a user-owned dedicated repository and PAT and has not been live-validated here. Full feature acceptance tests, evidence-backed weighted scoring, OpenHands integration and Galaxy Z Fold physical-device verification remain future work.
+The current project score displayed by the app is still an AI source-review estimate. A deterministic evidence-backed scoring core has now been added to the Android source patch, but it is not yet connected to persisted requirements, remote test results or the UI; it must not be presented as the live project score yet. The generated project's remote Gradle/emulator workflow requires a user-owned dedicated repository and PAT and has not been live-validated here. Requirement-linked feature acceptance tests, score-engine automated tests, OpenHands integration and Galaxy Z Fold physical-device verification remain future work.
