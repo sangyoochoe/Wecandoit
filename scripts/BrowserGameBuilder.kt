@@ -118,7 +118,7 @@ private class BrowserGameProjectStore(private val activity: MainActivity) {
 
     suspend fun importFourViewSheet(uri: Uri): Int = withContext(Dispatchers.IO) {
         val source = activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: error("이미지를 읽을 수 없습니다.")
-        require(source.width >= 40 && source.height >= 12 && source.width % 4 == 0) { "1×4 가로 배열의 4방향 PNG가 필요합니다." }
+        require(source.width >= 40 && source.height >= 12 && source.width <= 4096 && source.height <= 4096 && source.width.toLong() * source.height <= 16_000_000 && source.width % 4 == 0) { "1×4 가로 배열 PNG가 필요합니다. 이미지 한도는 4096px/축, 16MP입니다." }
         val pw = source.width / 4
         fun fg(c:Int):Boolean { if(Color.alpha(c)<128)return false; return !(Color.red(c)>238&&Color.green(c)>238&&Color.blue(c)>238) }
         val panels=(0..3).map { Bitmap.createBitmap(source,it*pw,0,pw,source.height) }
