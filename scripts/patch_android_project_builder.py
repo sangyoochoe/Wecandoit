@@ -93,3 +93,5 @@ for old, new in replacements.items():
 builder.write_text(builder_source, encoding='utf-8')
 shutil.copyfile('scripts/CraftWorkflow.kt', root / 'CraftWorkflow.kt')
 shutil.copyfile('scripts/CraftAgentOrchestrator.kt', root / 'CraftAgentOrchestrator.kt')
+shutil.copyfile('scripts/RemoteAndroidBuild.kt', root / 'RemoteAndroidBuild.kt')
+shutil.copyfile('scripts/CraftGoalEvaluator.kt', root / 'CraftGoalEvaluator.kt')

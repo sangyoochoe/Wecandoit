@@ -1,96 +1,145 @@
 package ai.storyteller.craftanything
 
-/**
- * One coordinator owns the run. Study/Build/Check/Refine are specialist stages,
- * not independent agents or separate sessions with their own lifecycle.
- *
- * The current backend is an AI chat request per stage; this does not claim
- * access to the upstream MCP coding-agent tool loop or a real Gradle runner.
- */
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Craft Anything-style target loop. AI scores are estimates, never build/test results. */
 internal class CraftAgentOrchestrator(
     private val workflow: CraftWorkflowStore,
     private val ask: (String, (String) -> Unit) -> Unit,
     private val saveProject: (String) -> Int
 ) {
-    data class Outcome(val fileCount: Int, val reviewRounds: Int, val studyNotes: String)
-
-    fun create(
-        studyPrompt: String,
-        buildPrompt: (String) -> String,
-        reviewPrompt: (String, String, Int) -> String,
-        reviewRounds: Int = 3,
-        onStage: (String) -> Unit,
-        onComplete: (Result<Outcome>) -> Unit
-    ) {
-        require(reviewRounds in 0..3) { "개선 반복은 0~3회까지 허용됩니다." }
-        onStage("Study · 참고자료 분석")
-        ask(studyPrompt) studyResult@ { study ->
-            if (study.startsWith("AI 프로젝트 생성 실패:")) {
-                fail(study, onComplete); return@studyResult
-            }
-            runCatching {
-                workflow.addEvidence("study_notes", "study-agent", study, 0.55)
-                workflow.transition(CraftWorkflowStore.Phase.BUILD, "Build · 새 프로젝트 생성")
-            }.onFailure { fail(it.message ?: "Study 단계 저장 실패", onComplete); return@studyResult }
-            onStage("Build · 독립 프로젝트 생성")
-            ask(buildPrompt(study)) buildResult@ { generated ->
-                val initialCount = runCatching { saveProject(generated) }
-                if (initialCount.isFailure) {
-                    fail(initialCount.exceptionOrNull()?.message ?: "프로젝트 저장 실패", onComplete)
-                    return@buildResult
+    data class Outcome(
+        val fileCount: Int, val reviewRounds: Int, val studyNotes: String,
+        val aiReviewScore: Int, val targetScore: Int, val targetReached: Boolean,
+        val remainingIssues: List<String>
+    )
+    private data class Review(val score: Int, val issues: List<String>, val strengths: List<String>) {
+        companion object {
+            fun parse(raw: String): Review {
+                val clean = raw.trim().removePrefix("```json").removePrefix("```")
+                    .removeSuffix("```").trim()
+                val start = clean.indexOf('{')
+                val end = clean.lastIndexOf('}')
+                require(start >= 0 && end >= start) { "JSON 평가 객체가 없습니다." }
+                val json = JSONObject(clean.substring(start, end + 1))
+                val score = json.getInt("score").coerceIn(0, 100)
+                fun strings(key: String): List<String> {
+                    val a = json.optJSONArray(key) ?: JSONArray()
+                    return (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotBlank() }.take(20)
                 }
-                runCatching {
-                    workflow.transition(CraftWorkflowStore.Phase.CHECK, "Check · 소스 구조 검사")
-                    workflow.recordCheck(CraftWorkflowStore.CheckResult(
-                        "source_structure", true, null,
-                        "경로·중복·파일 수·크기 검증 통과. Gradle 빌드 및 앱 실행은 미실행.", false
-                    ))
-                }.onFailure { fail(it.message ?: "소스 검사 기록 실패", onComplete); return@buildResult }
-                review(1, reviewRounds, study, initialCount.getOrThrow(), buildPrompt(study), reviewPrompt, onStage, onComplete)
+                return Review(score, strings("issues"), strings("strengths"))
             }
         }
     }
 
-    private fun review(
-        round: Int,
-        limit: Int,
-        study: String,
-        fileCount: Int,
-        buildContext: String,
+    fun create(
+        studyPrompt: String, buildPrompt: (String) -> String,
         reviewPrompt: (String, String, Int) -> String,
-        onStage: (String) -> Unit,
-        onComplete: (Result<Outcome>) -> Unit
+        evaluatePrompt: (String, String, Int) -> String,
+        targetScore: Int = 95, maxRounds: Int = 10,
+        onStage: (String) -> Unit, onComplete: (Result<Outcome>) -> Unit
     ) {
-        if (round > limit) {
-            runCatching {
-                workflow.transition(CraftWorkflowStore.Phase.SOURCE_READY,
-                    "소스 준비 완료 · 실제 빌드 미검증",
-                    "단일 오케스트레이터의 Study/Build/Check/Refine 단계 완료")
-            }.onSuccess { onComplete(Result.success(Outcome(fileCount, limit, study))) }
-                .onFailure { fail(it.message ?: "완료 상태 저장 실패", onComplete) }
-            return
-        }
-        runCatching {
-            workflow.transition(CraftWorkflowStore.Phase.REFINE, "Refine · AI 개선 $round/$limit")
-        }.onFailure { fail(it.message ?: "개선 단계 전환 실패", onComplete); return }
-        onStage("Refine · AI 개선 $round/$limit")
-        ask(reviewPrompt(buildContext, study, round)) reviewResult@ { revised ->
-            val count = runCatching { saveProject(revised) }
-            if (count.isFailure) {
-                fail(count.exceptionOrNull()?.message ?: "개선 결과 저장 실패", onComplete)
-                return@reviewResult
+        require(targetScore in 50..100) { "목표 달성률은 50~100% 범위로 설정하세요." }
+        require(maxRounds in 1..20) { "안전한 최대 개선 횟수는 1~20회입니다." }
+        onStage("Study · 참고자료와 요구사항 분석")
+        ask(studyPrompt) study@ { study ->
+            if (study.startsWith("AI 프로젝트 생성 실패:")) {
+                fail(study, onComplete); return@study
             }
             runCatching {
-                workflow.addEvidence("ai_refinement", "round-$round",
-                    "AI가 전체 소스 파일을 다시 생성하고 경로·크기 검사를 통과함. 빌드·실행 검증은 아님.", 0.4)
-                workflow.transition(CraftWorkflowStore.Phase.CHECK, "Check · 개선 결과 소스 검사")
-                workflow.recordCheck(CraftWorkflowStore.CheckResult(
-                    "refine_source_$round", true, null,
-                    "개선 결과의 경로·중복·파일 수·크기 검증 통과. Gradle 빌드 및 앱 실행은 미실행.", false
-                ))
-            }.onFailure { fail(it.message ?: "개선 검사 기록 실패", onComplete); return@reviewResult }
-            review(round + 1, limit, study, count.getOrThrow(), buildContext, reviewPrompt, onStage, onComplete)
+                workflow.addEvidence("study_notes", "study-agent", study, 0.7)
+                workflow.transition(CraftWorkflowStore.Phase.BUILD, "Build · 독립 프로젝트 생성")
+            }.onFailure { fail(it.message ?: "Study 단계 저장 실패", onComplete); return@study }
+            onStage("Build · 새 Android 프로젝트 생성")
+            ask(buildPrompt(study)) build@ { generated ->
+                val initial = runCatching { saveProject(generated) }
+                if (initial.isFailure) {
+                    fail(initial.exceptionOrNull()?.message ?: "프로젝트 저장 실패", onComplete)
+                    return@build
+                }
+                recordStructuralCheck("initial_source", "초기 소스 구조 검사 통과. Gradle/에뮬레이터 검증 미실행.")
+                evaluate(0, maxRounds, targetScore, study, initial.getOrThrow(),
+                    buildPrompt(study), reviewPrompt, evaluatePrompt, onStage, onComplete)
+            }
         }
+    }
+
+    private fun evaluate(
+        round: Int, maxRounds: Int, target: Int, study: String, fileCount: Int,
+        projectContext: String, reviewPrompt: (String, String, Int) -> String,
+        evaluatePrompt: (String, String, Int) -> String,
+        onStage: (String) -> Unit, onComplete: (Result<Outcome>) -> Unit
+    ) {
+        onStage("Check · 목표 대비 품질 평가 $round/$maxRounds")
+        ask(evaluatePrompt(projectContext, study, target)) assessment@ { raw ->
+            val parsed = runCatching { Review.parse(raw) }
+            if (parsed.isFailure) {
+                fail("품질 평가 JSON을 읽을 수 없습니다: ${parsed.exceptionOrNull()?.message}", onComplete)
+                return@assessment
+            }
+            val review = parsed.getOrThrow()
+            runCatching {
+                workflow.recordCheck(CraftWorkflowStore.CheckResult(
+                    "ai_review_round_$round", review.score >= target, review.score.toDouble(),
+                    "AI 평가 추정치 ${review.score}%, 목표 ${target}%. 실제 Gradle/실행 테스트 점수 아님. " +
+                        review.issues.joinToString(" | ").take(3000), false
+                ))
+                workflow.addEvidence("ai_quality_review", "round-$round",
+                    "AI 평가 추정치 ${review.score}%; 강점: ${review.strengths.joinToString("; ")}; 미달: ${review.issues.joinToString("; ")}",
+                    0.45)
+            }.onFailure { fail(it.message ?: "품질 평가 저장 실패", onComplete); return@assessment }
+
+            if (review.score >= target && review.issues.isEmpty()) {
+                finish(fileCount, round, study, review, target, true, onComplete)
+                return@assessment
+            }
+            if (round >= maxRounds) {
+                finish(fileCount, round, study, review, target, false, onComplete)
+                return@assessment
+            }
+
+            val next = round + 1
+            runCatching {
+                workflow.transition(CraftWorkflowStore.Phase.REFINE, "Refine · 목표 달성 개선 $next/$maxRounds")
+            }.onFailure { fail(it.message ?: "개선 단계 전환 실패", onComplete); return@assessment }
+            val feedback = buildString {
+                append("현재 AI 평가 추정치: ${review.score}% / 목표: ${target}%\n")
+                append("미달 항목:\n")
+                review.issues.forEachIndexed { i, issue -> append("${i + 1}. $issue\n") }
+                append("유지할 강점:\n")
+                review.strengths.forEach { append("- $it\n") }
+            }
+            onStage("Refine · 미달 항목 수정 $next/$maxRounds")
+            ask(reviewPrompt(projectContext + "\n\n직전 평가 피드백:\n" + feedback, study, next)) refine@ { revised ->
+                val saved = runCatching { saveProject(revised) }
+                if (saved.isFailure) {
+                    fail(saved.exceptionOrNull()?.message ?: "개선 결과 저장 실패", onComplete)
+                    return@refine
+                }
+                recordStructuralCheck("refine_source_$next", "개선 소스 구조 검사 통과. Gradle/에뮬레이터 검증 미실행.")
+                evaluate(next, maxRounds, target, study, saved.getOrThrow(), projectContext,
+                    reviewPrompt, evaluatePrompt, onStage, onComplete)
+            }
+        }
+    }
+
+    private fun recordStructuralCheck(id: String, summary: String) {
+        workflow.transition(CraftWorkflowStore.Phase.CHECK, "Check · 프로젝트 구조 검사")
+        workflow.recordCheck(CraftWorkflowStore.CheckResult(id, true, null, summary, false))
+    }
+
+    private fun finish(
+        fileCount: Int, rounds: Int, study: String, review: Review, target: Int,
+        reached: Boolean, onComplete: (Result<Outcome>) -> Unit
+    ) {
+        runCatching {
+            workflow.transition(CraftWorkflowStore.Phase.SOURCE_READY,
+                if (reached) "AI 평가 목표 도달 · 실제 빌드 미검증" else "개선 중단 · 목표 미달 · 실제 빌드 미검증",
+                "AI 평가 ${review.score}% / 목표 ${target}%. Gradle·에뮬레이터 검증 미실행.")
+        }.onSuccess {
+            onComplete(Result.success(Outcome(fileCount, rounds, study, review.score, target, reached, review.issues)))
+        }.onFailure { fail(it.message ?: "완료 상태 저장 실패", onComplete) }
     }
 
     private fun fail(reason: String, onComplete: (Result<Outcome>) -> Unit) {

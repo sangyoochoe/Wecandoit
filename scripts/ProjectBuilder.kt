@@ -8,11 +8,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import kotlin.coroutines.resume
+import kotlin.coroutines.suspendCoroutine
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -53,6 +56,7 @@ private class GeneratedProjectStore(private val activity: MainActivity) {
             .put("createdAt", System.currentTimeMillis())
             .put("status", "SOURCE_READY")
         File(staging, "CRAFT_PROJECT.json").writeText(manifest.toString(2))
+        File(staging, ".wecandoit-project").writeText("Wecandoit generated Android project\\n")
         val backup = File(activity.filesDir, "generated-project-backup")
         backup.deleteRecursively()
         if (root.exists()) check(root.renameTo(backup)) { "기존 프로젝트를 백업할 수 없습니다." }
@@ -228,6 +232,7 @@ The app performs a structural preflight only. Only a successful GitHub Actions b
         } ?: error("저장 위치를 열 수 없습니다.")
     }
     fun exists() = root.exists()
+    fun rootDir(): File = root
 }
 
 @Composable
@@ -250,6 +255,32 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     var message by remember { mutableStateOf("") }
     var count by remember { mutableIntStateOf(0) }
     var reviewRoundsCompleted by remember { mutableIntStateOf(0) }
+    var targetPercent by remember { mutableIntStateOf(95) }
+    var finalAiScore by remember { mutableIntStateOf(0) }
+    var targetReached by remember { mutableStateOf(false) }
+    var remainingIssues by remember { mutableStateOf(emptyList<String>()) }
+    var githubOwner by remember { mutableStateOf("") }
+    var githubRepo by remember { mutableStateOf("") }
+    var githubToken by remember { mutableStateOf("") }
+    var remoteBuildBusy by remember { mutableStateOf(false) }
+    var remoteBuildMessage by remember { mutableStateOf("") }
+    var remoteApk by remember { mutableStateOf<File?>(null) }
+    var goalEvaluation by remember { mutableStateOf(workflow.goalEvaluation()) }
+    val apkExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
+        val apk = remoteApk
+        if (uri != null && apk != null) {
+            activity.lifecycleScope.launch {
+                val copied = runCatching {
+                    withContext(Dispatchers.IO) {
+                        activity.contentResolver.openOutputStream(uri)?.use { out -> apk.inputStream().use { it.copyTo(out) } }
+                            ?: error("APK 저장 위치를 열 수 없습니다.")
+                    }
+                }
+                remoteBuildMessage = copied.fold({ "APK 저장 완료" }, { "APK 저장 실패: ${it.message}" })
+            }
+        }
+    }
+
     var busy by remember { mutableStateOf(false) }
     val exportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) { busy = true; activity.lifecycleScope.launch {
@@ -273,7 +304,7 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
 분석 모드: ${if (deepAnalysis) "심층 분석" else "간편 분석"}
 독립 제작 모드: ${if (cleanRoom) "클린룸(원본 코드·리소스 복사 금지)" else "기능 아이디어 참고(복제 금지 원칙 유지)"}
 기존 프로젝트: ${existing.take(30000)}
-개선 반복: $round / 3
+개선 반복: $round / 목표 점수 도달 또는 안전 한도 10회
 이번 점검 목표: 파일 간 패키지명·Manifest·Gradle 플러그인과 의존성·진입 Activity·Compose 사용·리소스 참조를 서로 대조하고, 발견한 문제를 실제 코드에서 고친다. 빌드 로그나 기기 실행 결과가 제공되지 않았다면 컴파일·실행 성공 여부는 미확인으로 남긴다.
 아이콘 설계 규칙: 앱 아이콘을 프로젝트마다 기본 템플릿이나 임의의 로봇·별·문자 아이콘으로 재사용하지 마라. Study에서 파악한 앱의 핵심 목적, 주요 사용자 행동, 장르·업무 맥락, 시각적 분위기와 선택한 UI 스타일(색상, 형태 언어, 대비, 모서리, 밀도)을 바탕으로 이 프로젝트만의 아이콘 콘셉트를 먼저 정하고 README에 디자인 근거를 기록하라. 작은 크기에서도 알아볼 수 있는 단일 상징 중심으로 단순화하고 전경과 배경의 대비, adaptive icon 안전 영역을 지켜라. 앱 내부 아이콘도 같은 형태 언어와 선 굵기·모서리 규칙을 따르고 기능 의미와 맞는 아이콘을 사용하라. 외부 상표나 기존 앱 로고를 모방하지 마라. 반드시 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml(adaptive icon), app/src/main/res/drawable/ic_launcher_foreground.xml(108x108 viewport의 VectorDrawable path), app/src/main/res/values/ic_launcher_background.xml(color resource), app/src/main/res/mipmap-anydpi/ic_launcher.xml(Android 7 이하용 단순 VectorDrawable fallback)을 만들고 Manifest의 android:icon이 해당 아이콘 리소스를 참조하게 하라. 전경의 핵심 상징은 adaptive icon 중앙 안전영역 안에 배치하고 가장자리 잘림을 피하라. README에 아이콘 콘셉트, 상징의 의미, UI 색상·형태 규칙과 연결한 이유를 기록하라. round icon을 별도 지정하면 같은 콘셉트로 제공하라.
 아이콘 시각 검증 규칙: app/src/androidTest/java 아래에 AndroidJUnit4 기반 LauncherIconRenderingTest를 추가하라. InstrumentationRegistry.targetContext.packageManager.getApplicationIcon(packageName)으로 실제 패키징된 앱 아이콘을 가져와 Drawable을 Bitmap/Canvas에 32dp, 40dp, 48dp 크기로 각각 렌더링하고 PNG를 context.getExternalFilesDir(null)/icon-review 아래에 저장하라. 테스트는 모든 이미지가 생성되고 알파가 완전히 비어 있지 않은지 확인하라. app/build.gradle.kts에는 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"와 androidx.test:runner, androidx.test.ext:junit 의존성을 추가하라. README에 캡처 이미지는 자동 미적 평가가 아니라 작은 크기에서의 수동 디자인 검토용이라고 명시하라.
@@ -289,7 +320,7 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
             Text(referenceName.ifBlank { "선택한 APK 없음" })
             Text(if (referenceEvidence.isBlank()) "홈에서 APK 분석을 먼저 실행하세요." else "분석 정보 ${referenceEvidence.length}자 준비됨")
         } }
-        Text("② 참고자료에 대한 내 설명", style = MaterialTheme.typography.labelLarge)
+        Text("② 분석 근거에 대한 추가 설명", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(referenceNotes, { referenceNotes = it }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("참고자료에 대한 설명(선택)") })
         OutlinedTextField(projectName, { projectName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("새 게임 이름") })
         Text("③ 새 프로젝트에 원하는 기능", style = MaterialTheme.typography.labelLarge)
@@ -305,12 +336,126 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
                 Text("클린룸 제작 (원본 코드·이미지 복사 금지)")
             }
         } }
+        Text("목표 달성 기준: ${targetPercent}%", style = MaterialTheme.typography.titleMedium)
+        Slider(value = targetPercent.toFloat(), onValueChange = { targetPercent = it.toInt().coerceIn(70, 100) }, valueRange = 70f..100f, steps = 29, enabled = !busy)
+        Text("AI가 소스를 검토해 목표에 접근하도록 최대 10회 개선합니다. 실제 빌드·실행 점수는 별도 검증이 필요합니다.", style = MaterialTheme.typography.bodySmall)
+
+        Card(shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("실제 Android 빌드 · 에뮬레이터 검증", style = MaterialTheme.typography.titleMedium)
+                Text("생성 프로젝트를 사용자가 지정한 비어 있는 전용 GitHub 저장소에 올리고, GitHub Actions에서 Gradle 빌드와 Android Emulator 실행을 수행합니다. 기존 저장소 파일은 덮어쓰지 않습니다.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(githubOwner, { githubOwner = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("GitHub 사용자명 또는 조직") })
+                OutlinedTextField(githubRepo, { githubRepo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("비어 있는 전용 저장소 이름") })
+                OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub PAT (화면에 숨김)") })
+                Text("필요 권한: Contents 읽기/쓰기, Actions 읽기/쓰기, Workflows 쓰기. 토큰은 이 화면의 임시 상태에만 보관하며 저장하지 않습니다.", style = MaterialTheme.typography.bodySmall)
+                Button(enabled = !busy && !remoteBuildBusy && store.exists() && githubOwner.isNotBlank() && githubRepo.isNotBlank() && githubToken.isNotBlank(),
+                    onClick = {
+                        remoteBuildBusy = true
+                        remoteApk = null
+                        remoteBuildMessage = "원격 빌드 준비 중…"
+                        activity.lifecycleScope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                runCatching {
+                                    var attempt = 1
+                                    var buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
+                                        activity.runOnUiThread { remoteBuildMessage = "빌드 시도 $attempt/3 · $progress" }
+                                    }
+                                    while (buildResult.conclusion != "success" && buildResult.status == "completed" && attempt < 3) {
+                                        val failedDetails = buildResult.details.takeLast(24000)
+                                        activity.runOnUiThread { remoteBuildMessage = "실제 빌드 오류 수집 완료 · AI 자동 수정 $attempt/2 진행 중…" }
+                                        val repairPrompt = """너는 Android Gradle 빌드 오류를 수정하는 코딩 에이전트다.
+사용자 요구사항: $request
+프로젝트 파일(현재 저장본): ${store.context().take(42000)}
+실제 GitHub Actions 실패 로그:
+$failedDetails
+
+로그에 나타난 컴파일/Gradle/Android Emulator 오류를 근거로 문제를 수정하라.
+실패하지 않은 기능과 사용자 요구는 보존하고, 새 기능을 임의로 추가하지 마라.
+실행하지 않은 검사는 통과했다고 말하지 마라.
+반환은 설명 없이 JSON 하나만: {"name":"프로젝트명","files":[{"path":"상대경로","content":"파일 전체 내용"}]}.
+기존 프로젝트 전체 파일을 다시 제공하되 최대 30개, 총 2MiB 이내로 유지하라."""
+                                        val repaired = suspendCoroutine<String> { continuation ->
+                                            activity.askAi(null, settings, repairPrompt, "", false) { response ->
+                                                continuation.resume(response)
+                                            }
+                                        }
+                                        store.save(repaired)
+                                        attempt += 1
+                                        buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
+                                            activity.runOnUiThread { remoteBuildMessage = "AI 수정 후 빌드 시도 $attempt/3 · $progress" }
+                                        }
+                                    }
+                                    buildResult
+                                }
+                            }
+                            remoteBuildBusy = false
+                            githubToken = ""
+                            result.onSuccess { info ->
+                                val buildPassed = info.status == "completed" && info.conclusion == "success" && info.apk != null
+                                workflow.recordGoalEvidence(CraftGoalEvaluator.Evidence(
+                                    requirementId = "android_build_validation",
+                                    checkId = "github-actions-${info.runId}",
+                                    outcome = when {
+                                        buildPassed -> CraftGoalEvaluator.Outcome.PASSED
+                                        info.status == "completed" -> CraftGoalEvaluator.Outcome.FAILED
+                                        else -> CraftGoalEvaluator.Outcome.UNKNOWN
+                                    },
+                                    attainment = if (buildPassed) 100.0 else 0.0,
+                                    executed = info.status == "completed",
+                                    summary = "GitHub Actions run #${info.runId}: ${info.status}/${info.conclusion ?: "unknown"}. ${info.details}".take(12000),
+                                    timestampMillis = System.currentTimeMillis()
+                                ))
+                                goalEvaluation = workflow.goalEvaluation()
+                                remoteApk = info.apk
+                                remoteBuildMessage = "Run #${info.runId} · ${info.status} · ${info.conclusion ?: "진행 중"}\n${info.details}"
+                                stage = if (info.conclusion == "success" && info.apk != null) "실제 Gradle·에뮬레이터 검증 성공" else "원격 빌드 결과 확인 필요"
+                            }.onFailure {
+                                remoteBuildMessage = "원격 빌드 실패: ${it.message}"
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (remoteBuildBusy) "원격 빌드·검증 진행 중…" else "④ GitHub에 올리고 실제 빌드·검증")
+                }
+                if (remoteApk != null) {
+                    Text("빌드 APK 준비 완료: ${remoteApk?.name}", color = MaterialTheme.colorScheme.primary)
+                    OutlinedButton(onClick = { apkExportPicker.launch("${projectName.ifBlank { "MyApp" }}-debug.apk") }, modifier = Modifier.fillMaxWidth()) {
+                        Text("검증된 APK 저장")
+                    }
+                }
+                if (remoteBuildMessage.isNotBlank()) Text(remoteBuildMessage, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("AI 연결 설정") }
         Button(enabled = !busy && request.isNotBlank(), onClick = {
             if (settings.model.isBlank()) { stage = "AI 모델을 설정하세요."; return@Button }
             busy = true
             message = ""
             workflow.begin(referenceName, referenceEvidence + "\\n" + referenceNotes)
+            val explicitRequirements = request
+                .split(Regex("(?<=[.!?])\\\\s+|[;；\\\\n]+"))
+                .map { it.trim().trimStart('-', '•', '*', ' ') }
+                .filter { it.isNotBlank() }
+                .take(12)
+                .ifEmpty { listOf(request.trim()) }
+            val goalRequirements = explicitRequirements.mapIndexed { index, criterion ->
+                CraftGoalEvaluator.Requirement(
+                    id = "user_requirement_${index + 1}",
+                    area = CraftGoalEvaluator.Area.REQUIRED_FEATURES,
+                    priority = CraftGoalEvaluator.Priority.MUST,
+                    weight = 90.0 / explicitRequirements.size,
+                    acceptanceCriteria = "사용자 요구사항: ${criterion.take(1000)}. 구현 후 이 동작을 검증하는 인수 테스트가 통과해야 합니다.",
+                    hardGate = true
+                )
+            } + CraftGoalEvaluator.Requirement(
+                id = "android_build_validation",
+                area = CraftGoalEvaluator.Area.BUILD_AND_TEST_READINESS,
+                priority = CraftGoalEvaluator.Priority.MUST,
+                weight = 10.0,
+                acceptanceCriteria = "Gradle 빌드, 구성된 단위/계측 테스트 및 에뮬레이터 스모크 검증이 통과하고 APK artifact가 생성되어야 합니다.",
+                hardGate = true
+            )
+            workflow.saveGoal(goalRequirements, targetPercent)
+            goalEvaluation = workflow.goalEvaluation()
             val studyPrompt = """너는 단일 Craft Anything 오케스트레이터가 지휘하는 Study 전문가다.
 참고자료와 사용자 요구사항을 섞지 말고 분리해서 분석하라.
 참고자료 이름: ${referenceName.ifBlank { "없음" }}
@@ -325,18 +470,33 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
             orchestrator.create(
                 studyPrompt = studyPrompt,
                 buildPrompt = { notes -> prompt(false) + "\\n\\nStudy 분석 결과(참고자료에서 확인한 근거):\\n" + notes.take(16000) },
-                reviewPrompt = { _, notes, round ->
-                    prompt(true, round) + "\\n\\n오케스트레이터 Study 결과:\\n" + notes.take(12000)
+                reviewPrompt = { context, notes, round ->
+                    prompt(true, round) + "\\n\\n오케스트레이터 Study 결과:\\n" + notes.take(12000) + "\\n\\n직전 검토 및 수정 지시:\\n" + context.take(16000)
                 },
-                reviewRounds = 3,
+                evaluatePrompt = { _, notes, target ->
+                    """너는 독립적인 앱 품질 평가자다. 아래 목표, Study 근거, 생성된 전체 프로젝트를 검토하라.
+목표 점수: $target/100
+사용자 요구사항: $request
+Study 근거: ${notes.take(12000)}
+프로젝트 파일: ${store.context().take(42000)}
+평가 기준: 요구 기능 충족 30점, 핵심 흐름·상태 처리 20점, UI/UX·접근성 15점, 아키텍처·유지보수성 15점, 오류·빈 상태·보안 10점, 테스트·빌드 준비도 10점.
+근거가 없는 기능은 구현된 것으로 점수화하지 마라. 소스만 보고 실제 빌드·실행·성능·기기 호환성을 통과했다고 판단하지 마라. 미검증 영역은 issues에 남겨라.
+반환은 JSON만: {"score":0,"issues":["구체적인 수정 과제"],"strengths":["근거가 확인된 강점"]}. score는 AI의 소스 검토 추정치이며 실제 테스트 점수가 아니다.
+"""
+                },
+                targetScore = targetPercent,
+                maxRounds = 10,
                 onStage = { stage = it },
                 onComplete = { result ->
                     busy = false
                     result.onSuccess {
                         count = it.fileCount
                         reviewRoundsCompleted = it.reviewRounds
-                        stage = "Study·Build·Check·Refine 완료 · 소스 ${it.fileCount}개 · 실제 빌드 미검증"
-                        message = "단일 오케스트레이터가 4단계를 순서대로 진행했습니다. 소스 구조 검사는 통과했지만 Gradle 빌드와 기기 실행은 아직 하지 않았습니다."
+                        finalAiScore = it.aiReviewScore
+                        targetReached = it.targetReached
+                        remainingIssues = it.remainingIssues
+                        stage = if (it.targetReached) "AI 검토 목표 도달 · ${it.aiReviewScore}% · 실제 빌드 미검증" else "개선 중단 · ${it.aiReviewScore}% / 목표 ${it.targetScore}% · 실제 빌드 미검증"
+                        message = "AI 소스 검토 추정치입니다. Gradle 빌드, 에뮬레이터 실행 및 실제 기능 테스트는 아직 수행하지 않았습니다. 남은 과제: ${it.remainingIssues.joinToString(" / ").take(1000)}"
                     }.onFailure {
                         stage = "에이전트 실행 실패: ${it.message}"
                         message = it.message ?: "실행 실패"
@@ -347,10 +507,23 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
             Text(if (busy) "오케스트레이터 실행 중…" else "① Study → Build → Check → Refine 실행")
         }
         OutlinedButton(enabled = !busy && store.exists(), onClick = { exportPicker.launch("${projectName.ifBlank { "MyGame" }}-source.zip") }, modifier = Modifier.fillMaxWidth()) { Text("③ 프로젝트 소스 ZIP 내보내기") }
+        goalEvaluation?.let { score ->
+            Card(shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("증거 기반 목표 달성도", style = MaterialTheme.typography.titleMedium)
+                    Text("검증 점수: ${score.verifiedScore?.let { "$it%" } ?: "아직 없음"} · 검증 범위: ${score.verificationCoverage}%")
+                    Text("목표: ${workflow.goalTargetScore()}% · 필수 조건: ${if (score.hardGatesPassed) "현재 실패 없음" else "미통과 또는 미확인"}")
+                    Text(if (score.goalMet && (score.verifiedScore ?: 0) >= workflow.goalTargetScore()) "증거 기준 목표 달성" else "완료 전: 실제 기능 인수 테스트 증거가 더 필요합니다.", color = MaterialTheme.colorScheme.primary)
+                    if (score.unresolvedRequirementIds.isNotEmpty()) Text("미검증 요구사항: ${score.unresolvedRequirementIds.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    if (score.hardGateFailures.isNotEmpty()) Text("실패한 필수 조건: ${score.hardGateFailures.joinToString()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
         Text("현재 상태: $stage", color = MaterialTheme.colorScheme.primary)
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
         if (count > 0) {
-            Text("저장된 파일: ${count}개 · AI 자체 점검 반복: ${reviewRoundsCompleted}/3")
+            Text("저장된 파일: ${count}개 · AI 검토 추정치: ${finalAiScore}% · 개선 반복: ${reviewRoundsCompleted}/10 · 목표: ${targetPercent}%")
+            Text(if (targetReached) "AI 소스 검토 기준 목표 도달 (실제 APK 품질 검증 전)" else "목표 미달 또는 개선 정체 (실제 APK 품질 검증 전)", color = MaterialTheme.colorScheme.primary)
             Text("AI 자체 점검은 소스 검토이며 실제 컴파일·기기 실행 테스트가 아닙니다. 내보낸 프로젝트는 build-apk.sh 또는 GitHub Actions에서 별도로 빌드해야 합니다.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
     }
