@@ -265,6 +265,7 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     var remoteBuildBusy by remember { mutableStateOf(false) }
     var remoteBuildMessage by remember { mutableStateOf("") }
     var remoteApk by remember { mutableStateOf<File?>(null) }
+    var goalEvaluation by remember { mutableStateOf(workflow.goalEvaluation()) }
     val apkExportPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.android.package-archive")) { uri ->
         val apk = remoteApk
         if (uri != null && apk != null) {
@@ -390,6 +391,21 @@ $failedDetails
                             remoteBuildBusy = false
                             githubToken = ""
                             result.onSuccess { info ->
+                                val buildPassed = info.status == "completed" && info.conclusion == "success" && info.apk != null
+                                workflow.recordGoalEvidence(CraftGoalEvaluator.Evidence(
+                                    requirementId = "android_build_validation",
+                                    checkId = "github-actions-${info.runId}",
+                                    outcome = when {
+                                        buildPassed -> CraftGoalEvaluator.Outcome.PASSED
+                                        info.status == "completed" -> CraftGoalEvaluator.Outcome.FAILED
+                                        else -> CraftGoalEvaluator.Outcome.UNKNOWN
+                                    },
+                                    attainment = if (buildPassed) 100.0 else 0.0,
+                                    executed = info.status == "completed",
+                                    summary = "GitHub Actions run #${info.runId}: ${info.status}/${info.conclusion ?: "unknown"}. ${info.details}".take(12000),
+                                    timestampMillis = System.currentTimeMillis()
+                                ))
+                                goalEvaluation = workflow.goalEvaluation()
                                 remoteApk = info.apk
                                 remoteBuildMessage = "Run #${info.runId} · ${info.status} · ${info.conclusion ?: "진행 중"}\n${info.details}"
                                 stage = if (info.conclusion == "success" && info.apk != null) "실제 Gradle·에뮬레이터 검증 성공" else "원격 빌드 결과 확인 필요"
@@ -466,6 +482,18 @@ Study 근거: ${notes.take(12000)}
             Text(if (busy) "오케스트레이터 실행 중…" else "① Study → Build → Check → Refine 실행")
         }
         OutlinedButton(enabled = !busy && store.exists(), onClick = { exportPicker.launch("${projectName.ifBlank { "MyGame" }}-source.zip") }, modifier = Modifier.fillMaxWidth()) { Text("③ 프로젝트 소스 ZIP 내보내기") }
+        goalEvaluation?.let { score ->
+            Card(shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("증거 기반 목표 달성도", style = MaterialTheme.typography.titleMedium)
+                    Text("검증 점수: ${score.verifiedScore?.let { "$it%" } ?: "아직 없음"} · 검증 범위: ${score.verificationCoverage}%")
+                    Text("목표: ${workflow.goalTargetScore()}% · 필수 조건: ${if (score.hardGatesPassed) "현재 실패 없음" else "미통과 또는 미확인"}")
+                    Text(if (score.goalMet && (score.verifiedScore ?: 0) >= workflow.goalTargetScore()) "증거 기준 목표 달성" else "완료 전: 실제 기능 인수 테스트 증거가 더 필요합니다.", color = MaterialTheme.colorScheme.primary)
+                    if (score.unresolvedRequirementIds.isNotEmpty()) Text("미검증 요구사항: ${score.unresolvedRequirementIds.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    if (score.hardGateFailures.isNotEmpty()) Text("실패한 필수 조건: ${score.hardGateFailures.joinToString()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
         Text("현재 상태: $stage", color = MaterialTheme.colorScheme.primary)
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
         if (count > 0) {
