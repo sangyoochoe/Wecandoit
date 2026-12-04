@@ -145,8 +145,11 @@ These states must not be collapsed into a single AI percentage.
 - [x] Calculate verified score separately from verification coverage; unknown/unexecuted checks do not earn points or coverage.
 - [x] Treat missing/unknown/failed MUST requirements as hard-gate blockers; a partial score cannot pass a hard gate.
 - [x] Define and validate the six default area weights (30/20/15/15/10/10).
-- [ ] Persist versioned ProjectGoal and requirement-linked evidence in the run ledger.
-- [ ] Wire the scoring core into the UI and completion state; current displayed percentage remains AI source-review estimate only.
+- [x] Persist user-entered acceptance requirements and requirement-linked evidence in a separate local goal ledger, isolated from Rust-native workflow serialization.
+- [x] Split explicit user request sentences/list items into individually weighted MUST requirements; add a separate build-validation requirement.
+- [x] Connect completed GitHub Actions build/emulator result to the build-validation requirement and show verified score, coverage, unresolved requirements and hard-gate status in the creator UI.
+- [ ] Generate dedicated executable acceptance tests for each user requirement and map test reports back to those requirement IDs.
+- [ ] Connect all unit/instrumentation/UI test outcomes, screenshots and environment metadata to typed evidence.
 - [ ] Add deterministic automated tests for weighting, unknowns, missing evidence and critical gates.
 
 ### Phase B — Android validation adapters
