@@ -431,27 +431,30 @@ $failedDetails
             busy = true
             message = ""
             workflow.begin(referenceName, referenceEvidence + "\\n" + referenceNotes)
-            workflow.saveGoal(
-                listOf(
-                    CraftGoalEvaluator.Requirement(
-                        id = "user_goal",
-                        area = CraftGoalEvaluator.Area.REQUIRED_FEATURES,
-                        priority = CraftGoalEvaluator.Priority.MUST,
-                        weight = 90.0,
-                        acceptanceCriteria = "사용자가 요청한 기능과 변경사항이 구현되고, 각 요구사항별 인수 테스트가 통과해야 합니다.",
-                        hardGate = true
-                    ),
-                    CraftGoalEvaluator.Requirement(
-                        id = "android_build_validation",
-                        area = CraftGoalEvaluator.Area.BUILD_AND_TEST_READINESS,
-                        priority = CraftGoalEvaluator.Priority.MUST,
-                        weight = 10.0,
-                        acceptanceCriteria = "Gradle 빌드, 구성된 단위/계측 테스트 및 에뮬레이터 스모크 검증이 통과하고 APK artifact가 생성되어야 합니다.",
-                        hardGate = true
-                    )
-                ),
-                targetPercent
+            val explicitRequirements = request
+                .split(Regex("(?<=[.!?])\\\\s+|[;；\\\\n]+"))
+                .map { it.trim().trimStart('-', '•', '*', ' ') }
+                .filter { it.isNotBlank() }
+                .take(12)
+                .ifEmpty { listOf(request.trim()) }
+            val goalRequirements = explicitRequirements.mapIndexed { index, criterion ->
+                CraftGoalEvaluator.Requirement(
+                    id = "user_requirement_${index + 1}",
+                    area = CraftGoalEvaluator.Area.REQUIRED_FEATURES,
+                    priority = CraftGoalEvaluator.Priority.MUST,
+                    weight = 90.0 / explicitRequirements.size,
+                    acceptanceCriteria = "사용자 요구사항: ${criterion.take(1000)}. 구현 후 이 동작을 검증하는 인수 테스트가 통과해야 합니다.",
+                    hardGate = true
+                )
+            } + CraftGoalEvaluator.Requirement(
+                id = "android_build_validation",
+                area = CraftGoalEvaluator.Area.BUILD_AND_TEST_READINESS,
+                priority = CraftGoalEvaluator.Priority.MUST,
+                weight = 10.0,
+                acceptanceCriteria = "Gradle 빌드, 구성된 단위/계측 테스트 및 에뮬레이터 스모크 검증이 통과하고 APK artifact가 생성되어야 합니다.",
+                hardGate = true
             )
+            workflow.saveGoal(goalRequirements, targetPercent)
             goalEvaluation = workflow.goalEvaluation()
             val studyPrompt = """너는 단일 Craft Anything 오케스트레이터가 지휘하는 Study 전문가다.
 참고자료와 사용자 요구사항을 섞지 말고 분리해서 분석하라.
