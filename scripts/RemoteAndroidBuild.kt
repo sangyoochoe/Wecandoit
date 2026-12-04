@@ -1,11 +1,13 @@
 package ai.storyteller.craftanything
 
 import android.content.Context
+import android.net.Uri
 import android.util.Base64
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Instant
 import java.util.zip.ZipInputStream
 
 /** Publishes a generated app to a dedicated empty repository and runs its CI workflow. */
@@ -84,17 +86,19 @@ internal class RemoteAndroidBuild(private val context: Context) {
                 .put("message", "Wecandoit: add generated Android project ($relative)")
                 .put("content", Base64.encodeToString(file.readBytes(), Base64.NO_WRAP))
                 .put("branch", defaultBranch)
-            val (existingCode, existingText) = request("GET", "/repos/$owner/$repo/contents/$relative?ref=$defaultBranch", token)
+            val encodedPath = relative.split('/').joinToString("/") { Uri.encode(it) }
+            val (existingCode, existingText) = request("GET", "/repos/$owner/$repo/contents/$encodedPath?ref=$defaultBranch", token)
             if (existingCode == 200) {
                 val existing = check(existingCode, existingText, 200..200, "기존 파일 확인: $relative")
                 payload.put("sha", existing.getString("sha"))
             } else if (existingCode != 404) {
                 check(existingCode, existingText, 200..200, "기존 파일 확인: $relative")
             }
-            val (code, text) = request("PUT", "/repos/$owner/$repo/contents/$relative", token, payload)
+            val (code, text) = request("PUT", "/repos/$owner/$repo/contents/$encodedPath", token, payload)
             check(code, text, 200..201, "파일 업로드: $relative")
         }
         onProgress("Android 빌드 워크플로 실행 요청")
+        val dispatchStartedAt = System.currentTimeMillis()
         val (dispatchCode, dispatchText) = request("POST", "/repos/$owner/$repo/actions/workflows/android.yml/dispatches", token, JSONObject().put("ref", defaultBranch))
         check(dispatchCode, dispatchText, 204..204, "GitHub Actions 실행 요청")
         var run: JSONObject? = null
@@ -102,7 +106,14 @@ internal class RemoteAndroidBuild(private val context: Context) {
             Thread.sleep(5000)
             val (code, text) = request("GET", "/repos/$owner/$repo/actions/workflows/android.yml/runs?branch=$defaultBranch&event=workflow_dispatch&per_page=5", token)
             val runs = check(code, text, 200..200, "빌드 실행 조회").optJSONArray("workflow_runs")
-            if (runs != null && runs.length() > 0) { run = runs.getJSONObject(0); break }
+            if (runs != null) {
+                for (i in 0 until runs.length()) {
+                    val candidate = runs.getJSONObject(i)
+                    val created = runCatching { Instant.parse(candidate.optString("created_at")).toEpochMilli() }.getOrDefault(0L)
+                    if (created >= dispatchStartedAt - 5000L) { run = candidate; break }
+                }
+            }
+            if (run != null) break
         }
         val started = run ?: error("빌드 실행 ID를 확인하지 못했습니다. GitHub Actions 화면을 확인하세요.")
         val runId = started.getLong("id")
@@ -177,7 +188,19 @@ internal class RemoteAndroidBuild(private val context: Context) {
         second.connectTimeout = 20000
         second.readTimeout = 60000
         if (second.responseCode != 200) { second.disconnect(); return "" }
-        val bytes = second.inputStream.use { it.readBytes() }
+        val bytes = second.inputStream.use { input ->
+            val output = java.io.ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                require(total <= 15 * 1024 * 1024) { "실패 로그 압축 파일이 15MiB 제한을 초과했습니다." }
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        }
         second.disconnect()
         val output = StringBuilder()
         ZipInputStream(bytes.inputStream()).use { zip ->
