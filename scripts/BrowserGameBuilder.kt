@@ -257,7 +257,7 @@ Android가 아닌 브라우저에서 실행되는 독립 웹 프로젝트를 생
                         busy = false
                         result.onSuccess {
                             fileCount = it
-                            status = "소스 생성 및 기본 구조 검사 통과 · $it개 파일. 브라우저 실행 검증은 아직 안 됨."
+                            status = "소스 생성 및 기본 구조 검사 통과 · ${it}개 파일. 브라우저 실행 검증은 아직 안 됨."
                         }.onFailure {
                             status = "생성 실패: ${it.message}"
                         }
