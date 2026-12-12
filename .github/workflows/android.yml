@@ -198,8 +198,7 @@ jobs:
             APK="upstream/apps/craft-anything-android/app/build/outputs/apk/debug/app-debug.apk"
             test -f "$APK"
             adb install "$APK"
-            APP_ID="$(grep -E 'applicationId[ =]+' upstream/apps/craft-anything-android/app/build.gradle.kts | head -1 | sed -E 's/.*applicationId[ =]+["'"']([^"'"']+)["'"'].*/\1/')"
-            test -n "$APP_ID"
+            APP_ID="ai.storyteller.craftanything"
             adb shell monkey -p "$APP_ID" 1
             sleep 8
             adb shell screencap -p /sdcard/wecandoit-smoke.png
