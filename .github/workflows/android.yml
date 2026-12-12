@@ -41,6 +41,7 @@ jobs:
           python3 scripts/patch_android_project_builder.py
           python3 scripts/patch_android_browser_game.py
           python3 -m py_compile scripts/patch_android_browser_game.py
+          python3 -m unittest scripts/test_sprite_stack_contract.py
           python3 scripts/patch_android_rea_bridge.py
           python3 -m py_compile scripts/patch_android_rea_bridge.py
           node --check rea-android-bridge/server.mjs
@@ -186,6 +187,32 @@ jobs:
           path: upstream/apps/craft-anything-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Android emulator install and launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            APK="upstream/apps/craft-anything-android/app/build/outputs/apk/debug/app-debug.apk"
+            test -f "$APK"
+            adb install "$APK"
+            APP_ID="$(grep -E 'applicationId[ =]+' upstream/apps/craft-anything-android/app/build.gradle.kts | head -1 | sed -E 's/.*applicationId[ =]+["'"']([^"'"']+)["'"'].*/\1/')"
+            test -n "$APP_ID"
+            adb shell monkey -p "$APP_ID" 1
+            sleep 8
+            adb shell screencap -p /sdcard/wecandoit-smoke.png
+            adb pull /sdcard/wecandoit-smoke.png /tmp/wecandoit-emulator-smoke.png
+            test -s /tmp/wecandoit-emulator-smoke.png
+      - name: Upload emulator launch screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wecandoit-emulator-smoke
+          path: /tmp/wecandoit-emulator-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Build release APK
         if: github.event_name == 'workflow_dispatch'
