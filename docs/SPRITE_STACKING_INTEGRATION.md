@@ -17,6 +17,7 @@ Wecandoit's Browser 3D Game screen includes a first, native Android implementati
 - Image limit: 4096 px per axis and 16 megapixels; output volume is limited to 4 million voxels and 256 px per axis.
 - The converter currently uses TOP-view colours for visible voxels. It does not yet implement automatic view-order detection, palette quantization, outline stripping, round carving, bevel, normal/emissive maps, articulated rigs, or the upstream full scene/play viewer.
 - This is 2.5D sprite stacking, not a general-purpose polygonal 3D mesh, physics engine or GTA-scale world.
+- The viewer offers rotation, camera pitch, zoom, lighting and background controls. The runtime helper exposes `window.WecandoitSpriteStack.mount(container)`, plus rotation and zoom setters for embedding the asset in a generated game page.
 - Browser preview should be served over HTTP(S); local file restrictions vary by browser.
 
 ## Upstream attribution
@@ -26,4 +27,4 @@ The technique and reference workflow are based on Daniel White's MIT-licensed Sp
 
 ## Validation status
 
-Android CI is the required compile gate for the in-app integration. A successful compile does not replace a real-device import/export test or visual review of the generated sprite.
+CI runs source-contract tests for safety limits, four-view intersection and project asset preservation, then compiles the Android app, builds a Debug APK, installs it in an Android API 35 emulator, launches the app and captures a screenshot. The contract tests do not execute the Bitmap conversion algorithm; the emulator smoke test does not yet automate image-picker import, conversion output review, ZIP export, or real-device GPU/touch behavior.
