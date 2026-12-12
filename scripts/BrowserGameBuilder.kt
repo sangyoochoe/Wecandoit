@@ -91,6 +91,16 @@ private class BrowserGameProjectStore(private val activity: MainActivity) {
             )
         }
 
+        // Keep imported sprite assets when generated source replaces the project directory.
+        listOf("sprite-stack.png", "sprite-stack.json", "sprite-stack-viewer.html", "sprite-stack-runtime.js").forEach { name ->
+            val existing = File(root, name)
+            if (existing.isFile && !File(staging, name).exists()) existing.copyTo(File(staging, name), overwrite = true)
+        }
+        if (File(staging, "sprite-stack.png").isFile) {
+            File(staging, "sprite-stack-runtime.js").writeText(spriteStackRuntimeJs())
+            File(staging, "README.md").appendText("\\n## Sprite Stacking asset\\n\\nThe imported sprite-stack.png is included. Load sprite-stack-runtime.js and call window.WecandoitSpriteStack.mount(container) to preview it in your game UI.\\n")
+        }
+
         val backup = File(activity.filesDir, "browser-game-project-backup")
         backup.deleteRecursively()
         if (root.exists()) check(root.renameTo(backup)) { "기존 웹 프로젝트 백업 실패" }
@@ -148,6 +158,40 @@ private class BrowserGameProjectStore(private val activity: MainActivity) {
 <style>body{margin:0;background:#151923;color:#eef2ff;font:15px system-ui;display:grid;place-items:center;min-height:100vh}main{width:min(94vw,760px)}canvas{width:100%;image-rendering:pixelated;background:#252e40;border-radius:12px}label{display:block;margin:12px}</style>
 <main><h2>Sprite Stacking · Turntable</h2><canvas id="v" width="640" height="480"></canvas><label>회전 <input id="a" type="range" min="0" max="360" value="0"></label><label>카메라 기울기 <input id="p" type="range" min="40" max="100" value="75"></label><small>4방향 실루엣 교차 기반 2.5D 레이어 미리보기입니다.</small></main>
 <script>const c=document.querySelector('#v'),g=c.getContext('2d'),a=document.querySelector('#a'),p=document.querySelector('#p'),im=new Image();let n=0,w=0,h=0;Promise.all([fetch('sprite-stack.json').then(r=>r.json()),new Promise(ok=>{im.onload=ok;im.src='sprite-stack.png'})]).then(([m])=>{n=m.slices;w=m.width;h=m.length;draw()});function draw(){g.clearRect(0,0,640,480);const ang=+a.value*Math.PI/180,sc=Math.min(7,360/Math.max(w,h));for(let z=0;z<n;z++){g.save();g.translate(320,380-z*sc*.72);g.scale(sc,sc*(+p.value/100));g.rotate(ang);g.imageSmoothingEnabled=false;g.drawImage(im,z*w,0,w,h,-(w-1)/2,-(h-1)/2,w,h);g.restore()}requestAnimationFrame(draw)}</script></html>"""
+
+    private fun spriteStackRuntimeJs() = """
+window.WecandoitSpriteStack = {
+  mount(container, options = {}) {
+    if (!container) throw new Error("A container element is required");
+    const canvas = document.createElement("canvas");
+    canvas.width = 640; canvas.height = 480; canvas.style.width = "100%";
+    canvas.style.imageRendering = "pixelated"; container.appendChild(canvas);
+    const ctx = canvas.getContext("2d"), image = new Image();
+    const base = options.basePath || "";
+    return Promise.all([
+      fetch(base + "sprite-stack.json").then(r => { if (!r.ok) throw Error("metadata load failed"); return r.json(); }),
+      new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = base + "sprite-stack.png"; })
+    ]).then(([meta]) => {
+      let angle = 0, zoom = 6;
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const scale = Math.min(zoom, 360 / Math.max(meta.width, meta.length));
+        for (let layer = 0; layer < meta.slices; layer++) {
+          ctx.save(); ctx.translate(320, 380 - layer * scale * .72);
+          ctx.scale(scale, scale * .75); ctx.rotate(angle);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(image, layer * meta.width, 0, meta.width, meta.length,
+            -(meta.width - 1) / 2, -(meta.length - 1) / 2, meta.width, meta.length);
+          ctx.restore();
+        }
+      }
+      render();
+      return { canvas, setRotation(degrees) { angle = degrees * Math.PI / 180; render(); },
+        setZoom(value) { zoom = Math.max(1, Math.min(12, value)); render(); } };
+    });
+  }
+};
+""".trimIndent()
 
     fun exists() = root.isDirectory
 }
