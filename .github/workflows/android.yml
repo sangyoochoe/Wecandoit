@@ -63,11 +63,8 @@ jobs:
           p.write_text(s)
           # Ensure the generated Android module has the JUnit 4 dependency for pure JVM tests.
           if "junit:junit" not in s:
-              import re
-              s2, n = re.subn(r"(dependencies\s*\{)", r'\1\n    testImplementation("junit:junit:4.13.2")', s, count=1)
-              if n != 1:
-                  raise SystemExit("Could not add JUnit dependency to app/build.gradle.kts")
-              p.write_text(s2)
+              s += '\ndependencies { testImplementation("junit:junit:4.13.2") }\n'
+              p.write_text(s)
           PY
           python3 - <<'PY'
           from pathlib import Path
