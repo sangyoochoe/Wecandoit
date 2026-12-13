@@ -37,3 +37,10 @@ for imp in (
 main.write_text(s, encoding="utf-8")
 
 shutil.copyfile("scripts/BrowserGameBuilder.kt", root / "BrowserGameBuilder.kt")
+
+# Copy the platform-independent geometry and its JVM tests into the generated app.
+geometry_dir = root
+shutil.copyfile("scripts/SpriteStackGeometry.kt", geometry_dir / "SpriteStackGeometry.kt")
+test_root = Path("craft-anything-android/app/src/test/java/ai/storyteller/craftanything")
+test_root.mkdir(parents=True, exist_ok=True)
+shutil.copyfile("scripts/SpriteStackGeometryTest.kt", test_root / "SpriteStackGeometryTest.kt")
