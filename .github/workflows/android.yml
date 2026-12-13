@@ -188,6 +188,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: Generate deterministic four-view Sprite Stacking fixture
+        run: |
+          python3 scripts/make_sprite_stack_fixture.py
+          test -s build/sprite-stack-four-view-fixture.png
+      - name: Upload four-view Sprite Stacking fixture
+        uses: actions/upload-artifact@v4
+        with:
+          name: sprite-stack-four-view-fixture
+          path: build/sprite-stack-four-view-fixture.png
+          retention-days: 7
+
       - name: Android emulator install and launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
