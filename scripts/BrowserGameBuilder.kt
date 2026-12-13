@@ -130,7 +130,7 @@ private class BrowserGameProjectStore(private val activity: MainActivity) {
         val source = activity.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: error("이미지를 읽을 수 없습니다.")
         require(source.width >= 40 && source.height >= 12 && source.width <= 4096 && source.height <= 4096 && source.width.toLong() * source.height <= 16_000_000 && source.width % 4 == 0) { "1×4 가로 배열 PNG가 필요합니다. 이미지 한도는 4096px/축, 16MP입니다." }
         val pw = source.width / 4
-        fun fg(c:Int):Boolean { if(Color.alpha(c)<128)return false; return !(Color.red(c)>238&&Color.green(c)>238&&Color.blue(c)>238) }
+        fun fg(c:Int)=SpriteStackGeometry.isForeground(c)
         val panels=(0..3).map { Bitmap.createBitmap(source,it*pw,0,pw,source.height) }
         fun crop(b:Bitmap):Bitmap { var x0=b.width;var y0=b.height;var x1=-1;var y1=-1
             for(y in 0 until b.height)for(x in 0 until b.width)if(fg(b.getPixel(x,y))){x0=minOf(x0,x);y0=minOf(y0,y);x1=maxOf(x1,x);y1=maxOf(y1,y)}
@@ -140,13 +140,17 @@ private class BrowserGameProjectStore(private val activity: MainActivity) {
         val (top,side,front,back)=panels.map(::crop)
         val l=top.height;val w=top.width;val h=side.height
         require(l in 4..256&&w in 4..256&&h in 4..256&&l.toLong()*w*h<=4_000_000){"모델 크기 초과: 각 축 4~256px, 총 4M voxel 이하"}
-        fun mask(b:Bitmap,x:Int,y:Int,ow:Int,oh:Int)=fg(b.getPixel((x.toLong()*b.width/ow).toInt().coerceIn(0,b.width-1),(y.toLong()*b.height/oh).toInt().coerceIn(0,b.height-1)))
-        fun color(b:Bitmap,x:Int,y:Int,ow:Int,oh:Int)=b.getPixel((x.toLong()*b.width/ow).toInt().coerceIn(0,b.width-1),(y.toLong()*b.height/oh).toInt().coerceIn(0,b.height-1))
+        fun mask(b:Bitmap,x:Int,y:Int,ow:Int,oh:Int)=fg(b.getPixel(SpriteStackGeometry.sampleIndex(x,b.width,ow),SpriteStackGeometry.sampleIndex(y,b.height,oh)))
+        fun color(b:Bitmap,x:Int,y:Int,ow:Int,oh:Int)=b.getPixel(SpriteStackGeometry.sampleIndex(x,b.width,ow),SpriteStackGeometry.sampleIndex(y,b.height,oh))
+        val topMask=BooleanArray(w*l){i->mask(top,i%w,i/w,w,l)}
+        val sideMask=BooleanArray(l*h){i->mask(side,i%l,i/l,l,h)}
+        val frontMask=BooleanArray(w*h){i->mask(front,i%w,i/w,w,h)}
+        val backMask=BooleanArray(w*h){i->mask(back,i%w,i/w,w,h)}
+        val volume=SpriteStackGeometry.buildVisualHull(w,l,h,topMask,sideMask,frontMask,backMask)
         val strip=Bitmap.createBitmap(w*h,l,Bitmap.Config.ARGB_8888)
-        for(z in 0 until h){val row=h-1-z;for(y in 0 until l)for(x in 0 until w){
-            if(mask(top,x,y,w,l)&&mask(side,y,row,l,h)&&(mask(front,x,row,w,h)||mask(back,x,row,w,h)))
-                strip.setPixel(z*w+x,y,color(top,x,y,w,l))
-        }}
+        for(z in 0 until h)for(y in 0 until l)for(x in 0 until w){
+            if(volume[(z*l+y)*w+x]) strip.setPixel(z*w+x,y,color(top,x,y,w,l))
+        }
         check(root.mkdirs()||root.isDirectory){"프로젝트 폴더 생성 실패"}
         File(root,"sprite-stack.png").outputStream().use{strip.compress(Bitmap.CompressFormat.PNG,100,it)}
         File(root,"sprite-stack.json").writeText(JSONObject().put("width",w).put("length",l).put("slices",h).put("algorithm","four-view visual hull intersection").toString(2))
