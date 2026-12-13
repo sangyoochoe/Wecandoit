@@ -8,6 +8,8 @@ from pathlib import Path
 import unittest
 
 SOURCE = Path("scripts/BrowserGameBuilder.kt").read_text(encoding="utf-8")
+GEOMETRY = Path("scripts/SpriteStackGeometry.kt").read_text(encoding="utf-8")
+KOTLIN_TESTS = Path("scripts/SpriteStackGeometryTest.kt").read_text(encoding="utf-8")
 
 
 def visual_hull(top, side, front, back):
@@ -39,16 +41,17 @@ class SpriteStackContractTests(unittest.TestCase):
                 self.assertIn(token, SOURCE)
 
     def test_four_view_visual_hull_intersection_is_present(self):
-        for token in ("mask(top,x,y,w,l)", "mask(side,y,row,l,h)",
-                      "mask(front,x,row,w,h)||mask(back,x,row,w,h)"):
+        for token in ("SpriteStackGeometry.buildVisualHull", "SpriteStackGeometry.sampleIndex",
+                      "volume[(z*l+y)*w+x]"):
             with self.subTest(token=token):
                 self.assertIn(token, SOURCE)
 
     def test_sheet_layout_and_foreground_rules_are_guarded(self):
         self.assertIn("source.width % 4 == 0", SOURCE)
         self.assertIn("Bitmap.createBitmap(source,it*pw,0,pw,source.height)", SOURCE)
-        self.assertIn("Color.alpha(c)<128", SOURCE)
-        self.assertIn("Color.red(c)>238", SOURCE)
+        self.assertIn("SpriteStackGeometry.isForeground", SOURCE)
+        self.assertIn("alpha >= 128", GEOMETRY)
+        self.assertIn("red > 238 && green > 238 && blue > 238", GEOMETRY)
         self.assertIn("panels.map(::crop)", SOURCE)
 
     def test_generated_project_preserves_and_exposes_sprite_assets(self):
@@ -63,6 +66,12 @@ class SpriteStackContractTests(unittest.TestCase):
                       '"sprite-stack.png"', "Bitmap.CompressFormat.PNG"):
             with self.subTest(token=token):
                 self.assertIn(token, SOURCE)
+
+    def test_pure_kotlin_geometry_has_executable_jvm_tests(self):
+        self.assertIn("buildVisualHull", GEOMETRY)
+        self.assertIn("solidCubeProducesFullVolume", KOTLIN_TESTS)
+        self.assertIn("foregroundRejectsTransparentAndNearWhitePixels", KOTLIN_TESTS)
+        self.assertIn("nearestNeighborSamplingStaysInBounds", KOTLIN_TESTS)
 
     def test_runtime_project_export_includes_generated_files(self):
         self.assertIn("root.walkTopDown().filter { it.isFile }", SOURCE)
