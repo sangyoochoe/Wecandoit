@@ -51,6 +51,7 @@ def validate_png(data):
     assert data.startswith(PNG_SIGNATURE), "invalid PNG signature"
     offset = len(PNG_SIGNATURE)
     dimensions = None
+    compressed = bytearray()
     saw_end = False
     while offset < len(data):
         if offset + 12 > len(data):
@@ -65,6 +66,8 @@ def validate_png(data):
         assert zlib.crc32(kind + payload) & 0xffffffff == expected_crc, f"bad {kind!r} CRC"
         if kind == b"IHDR":
             dimensions = struct.unpack(">II", payload[:8])
+        if kind == b"IDAT":
+            compressed.extend(payload)
         if kind == b"IEND":
             saw_end = True
             break
@@ -72,6 +75,24 @@ def validate_png(data):
     assert dimensions == (WIDTH, HEIGHT), f"unexpected dimensions: {dimensions}"
     assert WIDTH % 4 == 0
     assert saw_end, "missing IEND"
+    # Decode the generated RGBA scanlines (filter type 0) and verify
+    # every panel contains visible pixels with its own identifying color.
+    pixels = zlib.decompress(compressed)
+    stride = WIDTH * 4
+    assert len(pixels) == HEIGHT * (stride + 1), "unexpected decompressed image size"
+    visible_by_panel = [0, 0, 0, 0]
+    for y in range(HEIGHT):
+        row_start = y * (stride + 1)
+        assert pixels[row_start] == 0, "fixture must use PNG filter 0"
+        row = pixels[row_start + 1:row_start + 1 + stride]
+        for x in range(WIDTH):
+            r, g, b, a = row[x * 4:x * 4 + 4]
+            if a:
+                panel = x // PANEL
+                assert r == 40 + panel * 30 and g == 90 and b == 150, "panel color mismatch"
+                visible_by_panel[panel] += 1
+    assert all(count > 0 for count in visible_by_panel), f"empty view panel: {visible_by_panel}"
+    assert all(count < PANEL * HEIGHT for count in visible_by_panel), "foreground unexpectedly fills a panel"
     return dimensions
 
 
