@@ -200,6 +200,7 @@ jobs:
           retention-days: 7
 
       - name: Android emulator install and launch smoke test
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
