@@ -37,6 +37,15 @@ for imp in (
 main.write_text(s, encoding="utf-8")
 
 shutil.copyfile("scripts/BrowserGameBuilder.kt", root / "BrowserGameBuilder.kt")
+# Record recoverable browser-game failures as well as process-fatal crashes.
+builder_file = root / "BrowserGameBuilder.kt"
+builder_source = builder_file.read_text(encoding="utf-8")
+builder_source = builder_source.replace(
+    ".onFailure {",
+    '.onFailure { AppErrorLog.record(activity, "ERROR", it.message ?: "Browser game operation failed", it);'
+)
+builder_file.write_text(builder_source, encoding="utf-8")
+
 
 # Copy the platform-independent geometry and its JVM tests into the generated app.
 geometry_dir = root
