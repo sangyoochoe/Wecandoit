@@ -49,6 +49,6 @@ shutil.copyfile("scripts/SpriteStackGeometryTest.kt", test_root / "SpriteStackGe
 activity_anchor = "override fun onCreate(savedInstanceState: Bundle?) {"
 if activity_anchor not in s:
     raise SystemExit("MainActivity onCreate anchor not found")
-s = s.replace(activity_anchor, activity_anchor + "\\n        AppErrorLog.install(this)", 1)
+s = s.replace(activity_anchor, activity_anchor + "\n        AppErrorLog.install(this)", 1)
 main.write_text(s, encoding="utf-8")
 shutil.copyfile("scripts/AppErrorLog.kt", root / "AppErrorLog.kt")
