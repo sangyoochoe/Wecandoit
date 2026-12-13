@@ -11,6 +11,7 @@ import zlib
 WIDTH, HEIGHT = 160, 48
 PANEL = WIDTH // 4
 OUTPUT = Path("build/sprite-stack-four-view-fixture.png")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
 def chunk(kind, data):
@@ -25,9 +26,7 @@ def make_png():
         for x in range(WIDTH):
             panel = x // PANEL
             px = x % PANEL
-            # Four distinguishable, opaque, near-black silhouettes on transparency:
-            # top = filled square, side = horizontal bar, front = vertical bar,
-            # back = stepped shape. All fit inside each equal-width panel.
+            # Four distinguishable opaque silhouettes on transparency.
             inside = False
             if panel == 0:
                 inside = 8 <= px < 32 and 8 <= y < 32
@@ -40,27 +39,39 @@ def make_png():
             row.extend((40 + panel * 30, 90, 150, 255) if inside else (0, 0, 0, 0))
         rows.append(bytes(row))
     raw = b"".join(rows)
-    return (b"\\x89PNG\\r\\n\\x1a\\n"
-            + chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw))
-            + chunk(b"IEND", b""))
+    return (
+        PNG_SIGNATURE
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", WIDTH, HEIGHT, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw))
+        + chunk(b"IEND", b"")
+    )
 
 
 def validate_png(data):
-    assert data.startswith(b"\\x89PNG\\r\\n\\x1a\\n")
-    offset = 8
+    assert data.startswith(PNG_SIGNATURE), "invalid PNG signature"
+    offset = len(PNG_SIGNATURE)
     dimensions = None
+    saw_end = False
     while offset < len(data):
+        if offset + 12 > len(data):
+            raise AssertionError("truncated PNG chunk")
         size = struct.unpack(">I", data[offset:offset + 4])[0]
         kind = data[offset + 4:offset + 8]
+        end = offset + 12 + size
+        if end > len(data):
+            raise AssertionError("truncated PNG payload")
         payload = data[offset + 8:offset + 8 + size]
+        expected_crc = struct.unpack(">I", data[offset + 8 + size:end])[0]
+        assert zlib.crc32(kind + payload) & 0xffffffff == expected_crc, f"bad {kind!r} CRC"
         if kind == b"IHDR":
             dimensions = struct.unpack(">II", payload[:8])
-        offset += 12 + size
         if kind == b"IEND":
+            saw_end = True
             break
-    assert dimensions == (WIDTH, HEIGHT)
+        offset = end
+    assert dimensions == (WIDTH, HEIGHT), f"unexpected dimensions: {dimensions}"
     assert WIDTH % 4 == 0
+    assert saw_end, "missing IEND"
     return dimensions
 
 
