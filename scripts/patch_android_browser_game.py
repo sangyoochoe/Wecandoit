@@ -53,6 +53,8 @@ shutil.copyfile("scripts/SpriteStackGeometry.kt", geometry_dir / "SpriteStackGeo
 test_root = Path("craft-anything-android/app/src/test/java/ai/storyteller/craftanything")
 test_root.mkdir(parents=True, exist_ok=True)
 shutil.copyfile("scripts/SpriteStackGeometryTest.kt", test_root / "SpriteStackGeometryTest.kt")
+shutil.copyfile("scripts/AppErrorLogStorageTest.kt", test_root / "AppErrorLogStorageTest.kt")
+shutil.copyfile("scripts/AppErrorLog.kt", root / "AppErrorLog.kt")
 
 # Install a process-wide uncaught-exception handler and include the diagnostic screen.
 activity_anchor = "override fun onCreate(savedInstanceState: Bundle?) {"
