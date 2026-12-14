@@ -68,6 +68,23 @@ jobs:
           PY
           python3 - <<'PY'
           from pathlib import Path
+          p = Path("craft-anything-android/app/build.gradle.kts")
+          s = p.read_text()
+          s += '''
+          android {
+              defaultConfig { testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner" }
+          }
+          dependencies {
+              androidTestImplementation("androidx.test:core:1.6.1")
+              androidTestImplementation("androidx.test:runner:1.6.2")
+              androidTestImplementation("androidx.test.ext:junit:1.2.1")
+              androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+          }
+          '''
+          p.write_text(s)
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
           import re
           replacements = {
               "WORKSPACE / 01": "작업 공간 / 01",
@@ -207,8 +224,7 @@ jobs:
           path: build/sprite-stack-four-view-fixture.png
           retention-days: 7
 
-      - name: Android emulator install and launch smoke test
-        continue-on-error: true
+      - name: Android emulator diagnostics UI test and launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -219,6 +235,9 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
+            cd upstream/apps/craft-anything-android
+            ./gradlew --no-daemon connectedDebugAndroidTest
+            cd ../../..
             APK="upstream/apps/craft-anything-android/app/build/outputs/apk/debug/app-debug.apk"
             test -s "$APK"
             adb wait-for-device
