@@ -116,6 +116,15 @@ internal fun AppErrorLogScreen() {
         Card(modifier = Modifier.fillMaxWidth()) {
             Text(logText.value, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall)
         }
+        Button(onClick = { logText.value = AppErrorLog.read(context) }, modifier = Modifier.fillMaxWidth()) {
+            Text("기록 새로고침")
+        }
+        Button(onClick = {
+            AppErrorLog.record(context, "TEST", "사용자가 요청한 오류 기록 테스트", IllegalStateException("진단 화면 테스트 예외"))
+            logText.value = AppErrorLog.read(context)
+        }, modifier = Modifier.fillMaxWidth()) {
+            Text("테스트 오류 기록 추가")
+        }
         Button(onClick = {
             logText.value = AppErrorLog.read(context)
             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
