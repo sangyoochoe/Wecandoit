@@ -38,12 +38,12 @@ internal object AppErrorLogStorage {
     fun append(file: File, timestamp: String, level: String, message: String, error: Throwable? = null) {
         file.parentFile?.mkdirs()
         val details = buildString {
-            append("\\n===== $timestamp [$level] =====\\n")
-            append(message.take(2000)).append('\\n')
+            append("\n===== $timestamp [$level] =====\n")
+            append(message.take(2000)).append('\n')
             error?.let {
                 val writer = StringWriter()
                 it.printStackTrace(PrintWriter(writer))
-                append(writer.toString().take(24000)).append('\\n')
+                append(writer.toString().take(24000)).append('\n')
             }
         }
         file.appendText(details)
