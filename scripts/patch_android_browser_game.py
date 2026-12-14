@@ -54,6 +54,9 @@ test_root = Path("craft-anything-android/app/src/test/java/ai/storyteller/crafta
 test_root.mkdir(parents=True, exist_ok=True)
 shutil.copyfile("scripts/SpriteStackGeometryTest.kt", test_root / "SpriteStackGeometryTest.kt")
 shutil.copyfile("scripts/AppErrorLogStorageTest.kt", test_root / "AppErrorLogStorageTest.kt")
+android_test_root = Path("craft-anything-android/app/src/androidTest/java/ai/storyteller/craftanything")
+android_test_root.mkdir(parents=True, exist_ok=True)
+shutil.copyfile("scripts/AppErrorLogUiTest.kt", android_test_root / "AppErrorLogUiTest.kt")
 shutil.copyfile("scripts/AppErrorLog.kt", root / "AppErrorLog.kt")
 
 # Install a process-wide uncaught-exception handler and include the diagnostic screen.
