@@ -41,7 +41,7 @@ The generated-project action is now routed through one `CraftAgentOrchestrator`.
 1. Study sends reference evidence and user requirements as separate sections and produces an analysis brief.
 2. Build receives that brief and asks the configured AI provider for the independent Android project.
 3. Check applies the real local source-safety checks (relative paths, traversal rejection, duplicate paths, file count, and total source size) and records that this is not a Gradle/device test.
-4. Refine sends the saved project and Study brief back through the same coordinator for up to three full-source revision rounds, with a Check record after each round.
+4. Refine sends the saved project and Study brief back through the same coordinator for target-driven full-source revision rounds, with a Check record after each round. The current UI defaults to a 95% AI-review target and applies a 10-round safety cap.
 
 The coordinator is a single controller; the stages are not independent agents. At present each stage is a separate AI chat request. The implementation does **not** yet have the upstream MCP tool loop, autonomous shell/Gradle execution, Android emulator launch, screenshot capture, or runtime-driven refinement. A source-ready result must not be interpreted as a verified APK.
 
@@ -123,3 +123,12 @@ CI syntax and Kotlin compilation are pending for this integration. No REA APK an
 As of this update, the Android full rebuild engine is **not connected**. No end-to-end Android project-generation run has been verified. The existing debug APK is a test build, not a production release. Generated project builds and emulator smoke tests are separate workflows and require the user to export the generated source ZIP to a GitHub repository.
 
 This document is an engineering baseline for the port. It does not mark any of the implementation gates above as complete.
+
+
+## Target-driven refinement implementation update (2026-12-03)
+
+The Android creator now exposes a 70–100% target slider (default 95%). After the initial source generation it requests a structured AI source review containing a score, strengths, and concrete issues. The orchestrator sends those issues to the next Refine request, saves the revised project, repeats the source preflight, and evaluates again. The run stops when the AI review estimate reaches the target with no listed issues or when the 10-round safety cap is reached.
+
+**Important:** this is an initial target-driven source-review loop, not yet the complete REA-like evidence-driven quality loop. The displayed percentage is explicitly an AI estimate. Source-structure checks are real local checks, but their records have executed=false for external build/runtime validation. No Gradle build, emulator launch, feature-level UI test, or device test is triggered from this loop yet. The app must not claim a verified quality percentage or a successful APK based on this score.
+
+The full target-loop architecture and remaining gates are tracked in [OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md](OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md). Remaining critical work is remote isolated execution, GitHub Actions dispatch/result ingestion, emulator/UI tests, evidence-based weighted scoring, and log-driven repair.
