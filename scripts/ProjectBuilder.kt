@@ -50,7 +50,7 @@ private class GeneratedProjectStore(private val activity: MainActivity) {
         validateAndroidProject(staging)
         writeBuildSupport(staging)
         val manifest = JSONObject()
-            .put("name", json.optString("name", "MyGame"))
+            .put("name", json.optString("name", "MyApp"))
             .put("fileCount", seen.size)
             .put("sourceBytes", total)
             .put("createdAt", System.currentTimeMillis())
@@ -246,11 +246,11 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
             }
         }, store::save)
     }
-    var request by remember { mutableStateOf("참고 게임의 진행 방식은 참고하되 캐릭터와 배경은 새롭게 만들고 모바일 세로 화면에 맞춰 주세요.") }
+    var request by remember { mutableStateOf("내가 설명한 목적에 맞는 완성도 높은 Android 앱을 만들어 줘. 핵심 화면, 실제 동작, 오류 처리와 사용 방법까지 구현해 줘.") }
     var referenceNotes by remember { mutableStateOf("") }
     var deepAnalysis by remember { mutableStateOf(true) }
     var cleanRoom by remember { mutableStateOf(true) }
-    var projectName by remember { mutableStateOf("MyGame") }
+    var projectName by remember { mutableStateOf("MyApp") }
     var stage by remember { mutableStateOf("대기 중") }
     var message by remember { mutableStateOf("") }
     var count by remember { mutableIntStateOf(0) }
@@ -290,7 +290,7 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     }
     fun prompt(refine: Boolean, round: Int = 1): String {
         val existing = if (refine) store.context() else "없음"
-        return """너는 Craft Anything의 Android 제작 에이전트다. 아래 작업 단계를 엄격히 지켜라.
+        return """너는 Cloud Anything 모바일의 범용 Android 앱 제작 에이전트다. 게임에 한정하지 말고 사용자가 요청한 앱의 목적과 실제 사용 흐름에 맞춰 아래 단계를 엄격히 지켜라.
 1) Study: 참고자료에서 화면 구조, 핵심 흐름, 입력, 상태, 화면 전환, 콘텐츠를 근거와 함께 정리한다. 확인하지 못한 것은 추측하지 말고 미확인으로 표시한다.
 2) Build: 원본 코드나 상표/캐릭터/저작물을 복사하지 말고, 사용자의 별도 요구사항을 우선해 독립적인 프로젝트를 만든다.
 3) Check: 파일 구성, Android manifest, Gradle 설정, Kotlin 소스의 누락·불일치·명백한 컴파일 위험을 점검한다. 실행하지 않은 빌드는 성공했다고 쓰지 않는다.
@@ -308,13 +308,13 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
 이번 점검 목표: 파일 간 패키지명·Manifest·Gradle 플러그인과 의존성·진입 Activity·Compose 사용·리소스 참조를 서로 대조하고, 발견한 문제를 실제 코드에서 고친다. 빌드 로그나 기기 실행 결과가 제공되지 않았다면 컴파일·실행 성공 여부는 미확인으로 남긴다.
 아이콘 설계 규칙: 앱 아이콘을 프로젝트마다 기본 템플릿이나 임의의 로봇·별·문자 아이콘으로 재사용하지 마라. Study에서 파악한 앱의 핵심 목적, 주요 사용자 행동, 장르·업무 맥락, 시각적 분위기와 선택한 UI 스타일(색상, 형태 언어, 대비, 모서리, 밀도)을 바탕으로 이 프로젝트만의 아이콘 콘셉트를 먼저 정하고 README에 디자인 근거를 기록하라. 작은 크기에서도 알아볼 수 있는 단일 상징 중심으로 단순화하고 전경과 배경의 대비, adaptive icon 안전 영역을 지켜라. 앱 내부 아이콘도 같은 형태 언어와 선 굵기·모서리 규칙을 따르고 기능 의미와 맞는 아이콘을 사용하라. 외부 상표나 기존 앱 로고를 모방하지 마라. 반드시 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml(adaptive icon), app/src/main/res/drawable/ic_launcher_foreground.xml(108x108 viewport의 VectorDrawable path), app/src/main/res/values/ic_launcher_background.xml(color resource), app/src/main/res/mipmap-anydpi/ic_launcher.xml(Android 7 이하용 단순 VectorDrawable fallback)을 만들고 Manifest의 android:icon이 해당 아이콘 리소스를 참조하게 하라. 전경의 핵심 상징은 adaptive icon 중앙 안전영역 안에 배치하고 가장자리 잘림을 피하라. README에 아이콘 콘셉트, 상징의 의미, UI 색상·형태 규칙과 연결한 이유를 기록하라. round icon을 별도 지정하면 같은 콘셉트로 제공하라.
 아이콘 시각 검증 규칙: app/src/androidTest/java 아래에 AndroidJUnit4 기반 LauncherIconRenderingTest를 추가하라. InstrumentationRegistry.targetContext.packageManager.getApplicationIcon(packageName)으로 실제 패키징된 앱 아이콘을 가져와 Drawable을 Bitmap/Canvas에 32dp, 40dp, 48dp 크기로 각각 렌더링하고 PNG를 context.getExternalFilesDir(null)/icon-review 아래에 저장하라. 테스트는 모든 이미지가 생성되고 알파가 완전히 비어 있지 않은지 확인하라. app/build.gradle.kts에는 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"와 androidx.test:runner, androidx.test.ext:junit 의존성을 추가하라. README에 캡처 이미지는 자동 미적 평가가 아니라 작은 크기에서의 수동 디자인 검토용이라고 명시하라.
-Android Studio에서 열 수 있는 완전한 Kotlin + Jetpack Compose 프로젝트를 작성하라. settings.gradle.kts, build.gradle.kts, app/build.gradle.kts, app/src/main/AndroidManifest.xml, app/src/main/java/com/example/game/MainActivity.kt, README.md를 포함한다. 실제 실행 가능한 핵심 사용자 흐름, 한국어 UI, 터치 입력, 상태 관리, 오류·빈 상태, 재시작을 구현하라. TODO, 가짜 버튼, 미구현 기능을 완료된 것처럼 표현하지 마라. 외부 유료 API나 존재하지 않는 라이브러리를 쓰지 마라. build-apk.sh와 .github/workflows/android.yml도 JSON files 안에 포함해 실제 빌드 방법을 제공하라. 생성물은 최대 30개 파일·2MiB 이내로 작성하라.
+사용자 요구에 맞는 Android Studio용 완전한 Kotlin + Jetpack Compose 앱 프로젝트를 작성하라. 게임 템플릿을 기본값으로 강제하지 말고, 실제 요청에 필요한 화면·데이터 모델·상태·탐색·입력 검증을 설계하라. settings.gradle.kts, build.gradle.kts, app/build.gradle.kts, app/src/main/AndroidManifest.xml, app/src/main/java/com/example/game/MainActivity.kt, README.md를 포함한다. 실제 실행 가능한 핵심 사용자 흐름, 한국어 UI, 터치 입력, 상태 관리, 오류·빈 상태, 재시작을 구현하라. TODO, 가짜 버튼, 미구현 기능을 완료된 것처럼 표현하지 마라. 외부 유료 API나 존재하지 않는 라이브러리를 쓰지 마라. build-apk.sh와 .github/workflows/android.yml도 JSON files 안에 포함해 실제 빌드 방법을 제공하라. 생성물은 최대 30개 파일·2MiB 이내로 작성하라.
 ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 문제를 고치고 전체 파일을 다시 출력하라." else "처음부터 프로젝트를 작성하라."}
 마지막에 실제로 실행하지 않은 테스트·빌드는 실행했다고 말하지 말고 README에 확인 방법을 적어라. 설명 없이 JSON 하나만 출력: {"name":"프로젝트명","files":[{"path":"상대경로","content":"파일 전체 내용"}]}. 최대 30개 파일, 총 2MiB 이내. JSON 이스케이프를 지켜라."""
     }
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("새 게임 만들기", style = MaterialTheme.typography.headlineSmall)
-        Text("참고자료 분석과 새 기능 요구사항을 분리해 독립적인 Android 프로젝트를 만듭니다. 원본 APK는 실행하지 않습니다.", style = MaterialTheme.typography.bodySmall)
+        Text("새 Android 앱 만들기", style = MaterialTheme.typography.headlineSmall)
+        Text("원하는 기능을 설명하거나 참고 APK를 분석해 새로운 Android 앱을 만듭니다. 게임뿐 아니라 생산성·교육·생활·업무·유틸리티 앱을 지원합니다. 참고자료와 새 요구사항을 분리하며 원본 APK는 실행하거나 수정하지 않습니다.", style = MaterialTheme.typography.bodySmall)
         Card(shape = RoundedCornerShape(16.dp)) { Column(Modifier.padding(14.dp)) {
             Text("① 참고자료 (원본 분석 근거)", style = MaterialTheme.typography.titleMedium)
             Text(referenceName.ifBlank { "선택한 APK 없음" })
@@ -322,9 +322,9 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
         } }
         Text("② 분석 근거에 대한 추가 설명", style = MaterialTheme.typography.labelLarge)
         OutlinedTextField(referenceNotes, { referenceNotes = it }, Modifier.fillMaxWidth(), minLines = 2, label = { Text("참고자료에 대한 설명(선택)") })
-        OutlinedTextField(projectName, { projectName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("새 게임 이름") })
-        Text("③ 새 프로젝트에 원하는 기능", style = MaterialTheme.typography.labelLarge)
-        OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("새로 만들 기능·디자인 요구사항") })
+        OutlinedTextField(projectName, { projectName = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("새 앱 이름") })
+        Text("③ 만들 앱의 목적과 원하는 기능", style = MaterialTheme.typography.labelLarge)
+        OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("예: 가계부, 일정 관리, 학습 앱, 쇼핑 앱, 채팅 앱, 사진 정리 앱") })
         Card { Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("제작 방식", style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
