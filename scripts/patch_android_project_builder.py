@@ -13,9 +13,9 @@ main_replacements = {
     'listOf(MobileTab.ANALYZE, MobileTab.AI, MobileTab.SETTINGS)':
         'listOf(MobileTab.ANALYZE, MobileTab.CREATE, MobileTab.AI, MobileTab.SETTINGS)',
     'MobileTab.TOOLS -> LazyColumn(':
-        'MobileTab.CREATE -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) { ProjectBuilderScreen(activity, aiSettings, fileLabel, analysisContext, onSettings = { activeTab = MobileTab.SETTINGS }) }\\n                MobileTab.TOOLS -> LazyColumn(',
+        'MobileTab.CREATE -> Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) { ProjectBuilderScreen(activity, aiSettings, fileLabel, analysisContext, onSettings = { activeTab = MobileTab.SETTINGS }) }\n                MobileTab.TOOLS -> LazyColumn(',
     'AnalysisResultView(analysisResult)':
-        'AnalysisResultView(analysisResult)\\n                                    Spacer(Modifier.height(12.dp))\\n                                    Button(onClick = { activeTab = MobileTab.CREATE }, modifier = Modifier.fillMaxWidth(), enabled = analysisContext.isNotBlank()) { Text("이 분석 결과로 앱 만들기") }'
+        'AnalysisResultView(analysisResult)\n                                    Spacer(Modifier.height(12.dp))\n                                    Button(onClick = { activeTab = MobileTab.CREATE }, modifier = Modifier.fillMaxWidth(), enabled = analysisContext.isNotBlank()) { Text("이 분석 결과로 앱 만들기") }'
 }
 for old, new in main_replacements.items():
     if old not in s:
@@ -28,10 +28,10 @@ required_imports = [
 ]
 for required in required_imports:
     if required not in s:
-        package_end = s.find('\\n', s.find('package '))
+        package_end = s.find('\n', s.find('package '))
         if package_end < 0:
             raise SystemExit("MainActivity package declaration missing")
-        s = s[:package_end + 1] + required + '\\n' + s[package_end + 1:]
+        s = s[:package_end + 1] + required + '\n' + s[package_end + 1:]
 main.write_text(s, encoding='utf-8')
 
 shutil.copyfile('scripts/ProjectBuilder.kt', root / 'ProjectBuilder.kt')
