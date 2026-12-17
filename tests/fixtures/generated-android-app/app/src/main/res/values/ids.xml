@@ -1,0 +1,6 @@
+<resources>
+    <item name="todo_input" type="id" />
+    <item name="add_button" type="id" />
+    <item name="todo_count" type="id" />
+    <item name="empty_state" type="id" />
+</resources>
