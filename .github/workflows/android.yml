@@ -249,12 +249,51 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
+
+  generated-project-fixture:
+    name: Build generated Android app acceptance fixture
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Install Android SDK packages
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      - name: Build the generated sample app and instrumentation APK
+        run: |
+          gradle -p tests/fixtures/generated-android-app --no-daemon \
+            :app:assembleDebug :app:assembleDebugAndroidTest
+
+      - name: Upload generated sample app APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-android-acceptance-fixture
+          path: |
+            tests/fixtures/generated-android-app/app/build/outputs/apk/debug/*.apk
+            tests/fixtures/generated-android-app/app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
   emulator-smoke:
     name: Android emulator UI and launch smoke test (manual)
     # Keep device-dependent validation opt-in until hosted-runner ADB boot is reliable.
     # The build job still compiles the app, runs JVM tests, and builds both APKs on every push/PR.
     if: github.event_name == 'workflow_dispatch'
-    needs: build
+    needs: [build, generated-project-fixture]
     runs-on: macos-15-intel
     steps:
       - name: Download debug APK
@@ -268,6 +307,12 @@ jobs:
         with:
           name: craft-anything-android-instrumentation
           path: artifacts/androidTest
+
+      - name: Download generated-project acceptance fixture APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-android-acceptance-fixture
+          path: artifacts/generated-fixture
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
@@ -296,6 +341,13 @@ jobs:
             adb install -r "$APK"
             adb install -r -t "$TEST_APK"
             adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner
+            FIXTURE_APK="$(find artifacts/generated-fixture -path '*/debug/*.apk' ! -path '*/androidTest/*' -print -quit)"
+            FIXTURE_TEST_APK="$(find artifacts/generated-fixture -path '*/androidTest/debug/*.apk' -print -quit)"
+            test -s "$FIXTURE_APK"
+            test -s "$FIXTURE_TEST_APK"
+            adb install -r "$FIXTURE_APK"
+            adb install -r -t "$FIXTURE_TEST_APK"
+            adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
             APP_ID="ai.storyteller.craftanything"
             adb shell monkey -p "$APP_ID" 1
             sleep 10
@@ -308,6 +360,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: wecandoit-emulator-smoke
-          path: ${{ runner.temp }}/wecandoit-emulator-smoke.png
+          path: |
+            ${{ runner.temp }}/wecandoit-emulator-smoke.png
+            ${{ runner.temp }}/generated-acceptance-results.txt
           if-no-files-found: ignore
           retention-days: 7
