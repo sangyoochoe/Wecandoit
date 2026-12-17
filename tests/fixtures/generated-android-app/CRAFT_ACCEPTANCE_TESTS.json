@@ -1,0 +1,11 @@
+{
+  "requirements": [
+    {
+      "id": "todo_add_flow",
+      "description": "사용자가 할 일을 입력하고 추가하면 목록과 개수가 갱신되며 빈 상태가 사라진다.",
+      "testFile": "app/src/androidTest/java/com/wecandoit/fixture/GeneratedAppAcceptanceTest.kt",
+      "testClass": "GeneratedAppAcceptanceTest",
+      "testMethod": "testAddTodoUpdatesListAndCount"
+    }
+  ]
+}
