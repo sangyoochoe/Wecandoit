@@ -14,7 +14,7 @@ The verified upstream workflow contract, Android blockers, and implementation/te
 
 The next-stage autonomous Android agent architecture is documented in [docs/AUTONOMOUS_ANDROID_AGENT_ARCHITECTURE.md](docs/AUTONOMOUS_ANDROID_AGENT_ARCHITECTURE.md). It defines requirement modeling, model routing, a provider-neutral coding-agent adapter, evidence-backed weighted scoring, hard completion gates, bounded repair, security boundaries and a phased implementation roadmap. The deterministic Kotlin scoring engine is connected to a local goal ledger and creator UI. User-request clauses are stored as MUST acceptance requirements; completed GitHub Actions build/emulator results are recorded against a separate build-validation requirement. Verified score and verification coverage are shown separately, and unresolved feature requirements keep the goal incomplete until requirement-specific acceptance tests are implemented and pass. OpenHands and the full desktop Craft Anything agent runtime are not currently integrated into the Android app.
 
-See also [docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md](docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md) and [docs/REMOTE_ANDROID_BUILD.md](docs/REMOTE_ANDROID_BUILD.md).
+See also [docs/AI_AUTO_REVIEW_SELF_HEALING_ENGINE.md](docs/AI_AUTO_REVIEW_SELF_HEALING_ENGINE.md), [docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md](docs/OBJECTIVE_DRIVEN_IMPROVEMENT_LOOP.md) and [docs/REMOTE_ANDROID_BUILD.md](docs/REMOTE_ANDROID_BUILD.md).
 
 ## Current Android scope
 
