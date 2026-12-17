@@ -228,6 +228,9 @@ jobs:
 
       - name: Android emulator diagnostics UI test and launch smoke test
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # GitHub-hosted Linux runners may not expose KVM; explicitly allow QEMU TCG.
+          ANDROID_I_WANT_MY_TCG: 'yes'
         with:
           api-level: 34
           arch: x86_64
