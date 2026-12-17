@@ -106,7 +106,7 @@ internal class CraftAgentOrchestrator(
             val review = parsed.getOrThrow()
             runCatching {
                 workflow.recordCheck(CraftWorkflowStore.CheckResult(
-                    "ai_review_round_$round", review.score >= target, review.score.toDouble(),
+                    "ai_review_round_$round", review.score >= target && review.issues.isEmpty() && review.blockers.isEmpty(), review.score.toDouble(),
                     "AI 평가 추정치 ${review.score}%, 목표 ${target}%. 실제 Gradle/실행 테스트 점수 아님. " +
                         review.issues.joinToString(" | ").take(3000), false
                 ))
@@ -138,6 +138,10 @@ internal class CraftAgentOrchestrator(
                 append("미달 항목:\n")
                 review.issues.forEachIndexed { i, issue -> append("${i + 1}. $issue\n") }
                 append("유지할 강점:\n")
+                append("치명적 차단 항목(모두 해결해야 완료 가능):\n")
+                review.blockers.forEach { append("- $it\n") }
+                append("영역별 점수: ${review.categoryScores}\n")
+                append("수정 후 수행할 검증: ${review.testsToRun.joinToString("; ")}\n")
                 review.strengths.forEach { append("- $it\n") }
             }
             onStage("Refine · 미달 항목 수정 $next/$maxRounds")
