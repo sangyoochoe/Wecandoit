@@ -30,7 +30,7 @@ class MainActivity : Activity() {
         input = EditText(this).apply {
             id = R.id.todo_input
             hint = "할 일을 입력하세요"
-            singleLine = true
+            setSingleLine(true)
         }
         root.addView(input, LinearLayout.LayoutParams(-1, -2))
         root.addView(Button(this).apply {
