@@ -259,6 +259,8 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     var finalAiScore by remember { mutableIntStateOf(0) }
     var targetReached by remember { mutableStateOf(false) }
     var remainingIssues by remember { mutableStateOf(emptyList<String>()) }
+    var reviewBlockers by remember { mutableStateOf(emptyList<String>()) }
+    var reviewCategoryScores by remember { mutableStateOf(emptyMap<String, Int>()) }
     var githubOwner by remember { mutableStateOf("") }
     var githubRepo by remember { mutableStateOf("") }
     var githubToken by remember { mutableStateOf("") }
@@ -474,14 +476,16 @@ $failedDetails
                     prompt(true, round) + "\\n\\n오케스트레이터 Study 결과:\\n" + notes.take(12000) + "\\n\\n직전 검토 및 수정 지시:\\n" + context.take(16000)
                 },
                 evaluatePrompt = { _, notes, target ->
-                    """너는 독립적인 앱 품질 평가자다. 아래 목표, Study 근거, 생성된 전체 프로젝트를 검토하라.
+                    """너는 독립적인 AI Auto Review 평가자다. 아래 목표, Study 근거, 생성된 전체 프로젝트를 실제 근거에 따라 검토하라.
 목표 점수: $target/100
 사용자 요구사항: $request
 Study 근거: ${notes.take(12000)}
 프로젝트 파일: ${store.context().take(42000)}
-평가 기준: 요구 기능 충족 30점, 핵심 흐름·상태 처리 20점, UI/UX·접근성 15점, 아키텍처·유지보수성 15점, 오류·빈 상태·보안 10점, 테스트·빌드 준비도 10점.
-근거가 없는 기능은 구현된 것으로 점수화하지 마라. 소스만 보고 실제 빌드·실행·성능·기기 호환성을 통과했다고 판단하지 마라. 미검증 영역은 issues에 남겨라.
-반환은 JSON만: {"score":0,"issues":["구체적인 수정 과제"],"strengths":["근거가 확인된 강점"]}. score는 AI의 소스 검토 추정치이며 실제 테스트 점수가 아니다.
+반드시 평가할 영역(categoryScores, 각 0~100): 기능 완성도(functionality), UI/UX·접근성(design), 코드 품질·구조(codeQuality), 보안(security), 성능·효율(performance), 오류·빈 상태·예외 처리(reliability), 테스트·빌드 준비도(testReadiness).
+기능별 사용자 흐름, 입력 검증, 상태 변화, 빈 상태, 오류 처리, 접근성, 의존성, 민감정보 노출, 명백한 성능 위험을 점검하라.
+issues에는 구체적이고 재현 가능한 수정 과제를 넣고, blockers에는 해결 전 완료를 선언할 수 없는 치명적 기능/보안/데이터 손실 결함만 넣어라. testsToRun에는 수정 후 실행해야 할 테스트를 적어라.
+근거가 없는 기능은 구현된 것으로 점수화하지 마라. 소스만 보고 실제 빌드·실행·성능·기기 호환성을 통과했다고 판단하지 마라. 미검증 영역은 issues에 남기고 실제 실행 증거가 없으면 testsToRun에 포함하라.
+반환은 JSON만: {"score":0,"categoryScores":{"functionality":0,"design":0,"codeQuality":0,"security":0,"performance":0,"reliability":0,"testReadiness":0},"issues":["구체적인 수정 과제"],"blockers":["치명적 차단 항목"],"testsToRun":["실행해야 할 검증"],"strengths":["근거가 확인된 강점"]}. score는 AI의 소스 검토 추정치이며 실제 테스트 점수가 아니다. blockers가 하나라도 있으면 점수가 목표 이상이어도 완료가 아니다.
 """
                 },
                 targetScore = targetPercent,
@@ -495,8 +499,10 @@ Study 근거: ${notes.take(12000)}
                         finalAiScore = it.aiReviewScore
                         targetReached = it.targetReached
                         remainingIssues = it.remainingIssues
+                        reviewBlockers = it.reviewBlockers
+                        reviewCategoryScores = it.categoryScores
                         stage = if (it.targetReached) "AI 검토 목표 도달 · ${it.aiReviewScore}% · 실제 빌드 미검증" else "개선 중단 · ${it.aiReviewScore}% / 목표 ${it.targetScore}% · 실제 빌드 미검증"
-                        message = "AI 소스 검토 추정치입니다. Gradle 빌드, 에뮬레이터 실행 및 실제 기능 테스트는 아직 수행하지 않았습니다. 남은 과제: ${it.remainingIssues.joinToString(" / ").take(1000)}"
+                        message = "AI 소스 검토 추정치입니다. Gradle 빌드, 에뮬레이터 실행 및 실제 기능 테스트는 아직 수행하지 않았습니다. 남은 과제: ${it.remainingIssues.joinToString(" / ").take(700)}. 차단 항목: ${it.reviewBlockers.joinToString(" / ").take(700)}"
                     }.onFailure {
                         stage = "에이전트 실행 실패: ${it.message}"
                         message = it.message ?: "실행 실패"
@@ -525,6 +531,14 @@ Study 근거: ${notes.take(12000)}
             Text("저장된 파일: ${count}개 · AI 검토 추정치: ${finalAiScore}% · 개선 반복: ${reviewRoundsCompleted}/10 · 목표: ${targetPercent}%")
             Text(if (targetReached) "AI 소스 검토 기준 목표 도달 (실제 APK 품질 검증 전)" else "목표 미달 또는 개선 정체 (실제 APK 품질 검증 전)", color = MaterialTheme.colorScheme.primary)
             Text("AI 자체 점검은 소스 검토이며 실제 컴파일·기기 실행 테스트가 아닙니다. 내보낸 프로젝트는 build-apk.sh 또는 GitHub Actions에서 별도로 빌드해야 합니다.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (reviewCategoryScores.isNotEmpty()) {
+                Text("AI 리뷰 영역별 점수", style = MaterialTheme.typography.titleSmall)
+                reviewCategoryScores.forEach { (area, score) -> Text("$area: $score/100", style = MaterialTheme.typography.bodySmall) }
+            }
+            if (reviewBlockers.isNotEmpty()) {
+                Text("완료 차단 결함", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall)
+                reviewBlockers.forEach { Text("• $it", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            }
         }
     }
 }
