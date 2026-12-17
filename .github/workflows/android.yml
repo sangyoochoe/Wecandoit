@@ -45,6 +45,7 @@ jobs:
           python3 -m unittest scripts/test_general_android_creator_contract.py
           python3 -m unittest scripts/test_ai_auto_review_contract.py
           python3 -m unittest scripts/test_generated_acceptance_contract.py
+          python3 -m unittest scripts/test_remote_build_self_healing_contract.py
           python3 scripts/patch_android_rea_bridge.py
           python3 -m py_compile scripts/patch_android_rea_bridge.py
           node --check rea-android-bridge/server.mjs
