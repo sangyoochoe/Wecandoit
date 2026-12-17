@@ -12,9 +12,18 @@ internal class CraftAgentOrchestrator(
     data class Outcome(
         val fileCount: Int, val reviewRounds: Int, val studyNotes: String,
         val aiReviewScore: Int, val targetScore: Int, val targetReached: Boolean,
-        val remainingIssues: List<String>
+        val remainingIssues: List<String>,
+        val reviewBlockers: List<String> = emptyList(),
+        val categoryScores: Map<String, Int> = emptyMap()
     )
-    private data class Review(val score: Int, val issues: List<String>, val strengths: List<String>) {
+    private data class Review(
+        val score: Int,
+        val issues: List<String>,
+        val strengths: List<String>,
+        val blockers: List<String>,
+        val categoryScores: Map<String, Int>,
+        val testsToRun: List<String>
+    ) {
         companion object {
             fun parse(raw: String): Review {
                 val clean = raw.trim().removePrefix("```json").removePrefix("```")
@@ -28,7 +37,23 @@ internal class CraftAgentOrchestrator(
                     val a = json.optJSONArray(key) ?: JSONArray()
                     return (0 until a.length()).map { a.optString(it).trim() }.filter { it.isNotBlank() }.take(20)
                 }
-                return Review(score, strings("issues"), strings("strengths"))
+                val categories = json.optJSONObject("categoryScores")?.let { scores ->
+                    val result = linkedMapOf<String, Int>()
+                    val keys = scores.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        result[key] = scores.optInt(key, 0).coerceIn(0, 100)
+                    }
+                    result
+                }.orEmpty()
+                return Review(
+                    score = score,
+                    issues = strings("issues"),
+                    strengths = strings("strengths"),
+                    blockers = strings("blockers"),
+                    categoryScores = categories,
+                    testsToRun = strings("testsToRun")
+                )
             }
         }
     }
@@ -86,11 +111,16 @@ internal class CraftAgentOrchestrator(
                         review.issues.joinToString(" | ").take(3000), false
                 ))
                 workflow.addEvidence("ai_quality_review", "round-$round",
-                    "AI 평가 추정치 ${review.score}%; 강점: ${review.strengths.joinToString("; ")}; 미달: ${review.issues.joinToString("; ")}",
+                    "AI 평가 추정치 ${review.score}%; 영역별 점수: ${review.categoryScores}; " +
+                        "치명적 차단 항목: ${review.blockers.joinToString("; ")}; " +
+                        "강점: ${review.strengths.joinToString("; ")}; 미달: ${review.issues.joinToString("; ")}; " +
+                        "권장 재검증: ${review.testsToRun.joinToString("; ")}",
                     0.45)
             }.onFailure { fail(it.message ?: "품질 평가 저장 실패", onComplete); return@assessment }
 
-            if (review.score >= target && review.issues.isEmpty()) {
+            // AI review is advisory: blockers always prevent a target-reached state.
+            // Actual build/test evidence is recorded separately by the validation workflow.
+            if (review.score >= target && review.issues.isEmpty() && review.blockers.isEmpty()) {
                 finish(fileCount, round, study, review, target, true, onComplete)
                 return@assessment
             }
@@ -138,7 +168,11 @@ internal class CraftAgentOrchestrator(
                 if (reached) "AI 평가 목표 도달 · 실제 빌드 미검증" else "개선 중단 · 목표 미달 · 실제 빌드 미검증",
                 "AI 평가 ${review.score}% / 목표 ${target}%. Gradle·에뮬레이터 검증 미실행.")
         }.onSuccess {
-            onComplete(Result.success(Outcome(fileCount, rounds, study, review.score, target, reached, review.issues)))
+            onComplete(Result.success(Outcome(
+                fileCount, rounds, study, review.score, target,
+                reached && review.blockers.isEmpty(), review.issues,
+                review.blockers, review.categoryScores
+            )))
         }.onFailure { fail(it.message ?: "완료 상태 저장 실패", onComplete) }
     }
 
