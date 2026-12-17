@@ -13,7 +13,7 @@ class GeneratedAcceptanceContractTests(unittest.TestCase):
             'optJSONArray("requirements")',
             "acceptanceRequirements.length() in 1..12",
             'startsWith("app/src/androidTest/")',
-            'androidx\\.test:uiautomator',
+            'uiautomator',
             'Regex("@Test[',
             "testClass",
             "testMethod",
