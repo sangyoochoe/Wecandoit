@@ -125,8 +125,8 @@ private class GeneratedProjectStore(private val activity: MainActivity) {
                 "인수 테스트 소스 파일이 없습니다: $testPath"
             }
             val testSource = testSourceFile.readText()
-            require(Regex("\\bclass\\s+\${Regex.escape(testClass)}\\b").containsMatchIn(testSource) &&
-                Regex("@Test[\\s\\S]{0,300}\\bfun\\s+\${Regex.escape(testMethod)}\\s*\\(").containsMatchIn(testSource)) {
+            require(Regex("\\bclass\\s+${Regex.escape(testClass)}\\b").containsMatchIn(testSource) &&
+                Regex("@Test[\\s\\S]{0,300}\\bfun\\s+${Regex.escape(testMethod)}\\s*\\(").containsMatchIn(testSource)) {
                 "요구사항 $id 에 연결된 @Test 메서드를 찾을 수 없습니다: $testClass.$testMethod"
             }
             require(Regex("\\b(assert|check|onView|onNode|findObject|waitForIdle)\\b").containsMatchIn(testSource)) {
@@ -240,6 +240,8 @@ jobs:
           name: generated-android-validation
           path: |
             app/build/outputs/apk/debug/*.apk
+            app/build/outputs/androidTest-results/connected/**/*.xml
+            app/build/reports/androidTests/connected/**/*.html
             craft-anything-smoke.png
             icon-review/*.png
           if-no-files-found: error
@@ -249,7 +251,7 @@ This project was generated from the Craft Anything Android app.
 ## Build
 Run bash build-apk.sh in an environment with JDK 17, Android SDK and Gradle.
 Or push this project to GitHub and run the workflow in .github/workflows/android.yml.
-The workflow runs unit tests, builds a debug APK, installs and launches it in an Android emulator, captures a smoke-test screenshot, and uploads the APK and screenshot as generated-android-validation. This smoke test verifies launch only; it does not prove feature correctness or visual similarity. The build also verifies the packaged launcher icon. The connected Android instrumentation test renders the packaged launcher icon at 32dp, 40dp and 48dp and stores PNG previews in icon-review/. These images are for human visual review, not an automatic aesthetic score. Review them on Galaxy Z Fold cover and unfolded launchers; the CI emulator cannot reproduce Samsung One UI launcher masks exactly.
+The workflow runs unit tests, requirement-linked Android instrumentation acceptance tests, builds a debug APK, installs and launches it in an Android emulator, captures a smoke-test screenshot, and uploads the APK, screenshot, and test reports as generated-android-validation. CRAFT_ACCEPTANCE_TESTS.json maps each core user requirement to an actual @Test method; structural preflight rejects missing or unlinked acceptance tests. This smoke test verifies launch only; it does not prove feature correctness or visual similarity. The build also verifies the packaged launcher icon. The connected Android instrumentation test renders the packaged launcher icon at 32dp, 40dp and 48dp and stores PNG previews in icon-review/. These images are for human visual review, not an automatic aesthetic score. Review them on Galaxy Z Fold cover and unfolded launchers; the CI emulator cannot reproduce Samsung One UI launcher masks exactly.
 The app performs a structural preflight only. Only a successful GitHub Actions build proves APK compilation.
 """
         File(dir, "build-apk.sh").writeText(script)
