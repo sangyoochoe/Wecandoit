@@ -203,9 +203,17 @@ jobs:
         working-directory: upstream/apps/craft-anything-android
         run: ./gradlew --no-daemon :app:testDebugUnitTest
 
-      - name: Build debug APK
+      - name: Build debug and instrumentation APKs
         working-directory: upstream/apps/craft-anything-android
-        run: ./gradlew --no-daemon assembleDebug
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+
+      - name: Upload instrumentation test APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: craft-anything-android-instrumentation
+          path: upstream/apps/craft-anything-android/app/build/outputs/apk/androidTest/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -226,44 +234,6 @@ jobs:
           path: build/sprite-stack-four-view-fixture.png
           retention-days: 7
 
-      - name: Android emulator diagnostics UI test and launch smoke test
-        uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub-hosted Linux runners may not expose KVM; explicitly allow QEMU TCG.
-          ANDROID_I_WANT_MY_TCG: 'yes'
-        with:
-          api-level: 34
-          arch: x86_64
-          profile: pixel_2
-          emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          disable-animations: true
-          script: |
-            set -euo pipefail
-            cd upstream/apps/craft-anything-android
-            ./gradlew --no-daemon connectedDebugAndroidTest
-            cd ../../..
-            APK="upstream/apps/craft-anything-android/app/build/outputs/apk/debug/app-debug.apk"
-            test -s "$APK"
-            adb wait-for-device
-            adb shell getprop sys.boot_completed | grep -q 1
-            adb install -r "$APK"
-            APP_ID="ai.storyteller.craftanything"
-            adb shell monkey -p "$APP_ID" 1
-            sleep 10
-            adb shell pidof "$APP_ID"
-            adb shell screencap -p /sdcard/wecandoit-smoke.png
-            adb pull /sdcard/wecandoit-smoke.png /tmp/wecandoit-emulator-smoke.png
-            test -s /tmp/wecandoit-emulator-smoke.png
-      - name: Upload emulator launch screenshot
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: wecandoit-emulator-smoke
-          path: /tmp/wecandoit-emulator-smoke.png
-          if-no-files-found: ignore
-          retention-days: 7
-
       - name: Build release APK
         if: github.event_name == 'workflow_dispatch'
         working-directory: upstream/apps/craft-anything-android
@@ -277,3 +247,67 @@ jobs:
           path: upstream/apps/craft-anything-android/app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
           retention-days: 30
+
+  emulator-smoke:
+    name: Android emulator UI and launch smoke test
+    needs: build
+    runs-on: macos-15-intel
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: craft-anything-android-debug
+          path: artifacts/debug
+
+      - name: Download instrumentation test APK
+        uses: actions/download-artifact@v4
+        with:
+          name: craft-anything-android-instrumentation
+          path: artifacts/androidTest
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platform-tools
+            platforms;android-35
+            platforms;android-34
+            build-tools;35.0.0
+            system-images;android-34;google_apis;x86_64
+
+      - name: Run instrumentation tests and app launch smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            set -euo pipefail
+            APK="$(find artifacts/debug -name '*.apk' -print -quit)"
+            TEST_APK="$(find artifacts/androidTest -name '*.apk' -print -quit)"
+            test -s "$APK"
+            test -s "$TEST_APK"
+            adb wait-for-device
+            adb shell getprop sys.boot_completed | grep -q 1
+            adb install -r "$APK"
+            adb install -r -t "$TEST_APK"
+            adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner
+            APP_ID="ai.storyteller.craftanything"
+            adb shell monkey -p "$APP_ID" 1
+            sleep 10
+            adb shell pidof "$APP_ID"
+            adb shell screencap -p /sdcard/wecandoit-smoke.png
+            adb pull /sdcard/wecandoit-smoke.png "$RUNNER_TEMP/wecandoit-emulator-smoke.png"
+
+      - name: Upload emulator launch screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wecandoit-emulator-smoke
+          path: ${{ runner.temp }}/wecandoit-emulator-smoke.png
+          if-no-files-found: ignore
+          retention-days: 7
