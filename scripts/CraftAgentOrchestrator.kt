@@ -62,7 +62,7 @@ internal class CraftAgentOrchestrator(
         studyPrompt: String, buildPrompt: (String) -> String,
         reviewPrompt: (String, String, Int) -> String,
         evaluatePrompt: (String, String, Int) -> String,
-        targetScore: Int = 95, maxRounds: Int = 10,
+        targetScore: Int = 95, maxRounds: Int = 20,
         onStage: (String) -> Unit, onComplete: (Result<Outcome>) -> Unit
     ) {
         require(targetScore in 50..100) { "목표 달성률은 50~100% 범위로 설정하세요." }
