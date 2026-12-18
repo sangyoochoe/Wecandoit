@@ -1,4 +1,6 @@
 package ai.storyteller.craftanything
+
+private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 10
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -402,13 +404,18 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
                         activity.lifecycleScope.launch {
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
-                                    var attempt = 1
+                                    var repairAttempts = 0
                                     var buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
-                                        activity.runOnUiThread { remoteBuildMessage = "빌드 시도 $attempt/3 · $progress" }
+                                        activity.runOnUiThread { remoteBuildMessage = "최초 실제 검증 · 1/${MAX_REMOTE_AI_REPAIR_ATTEMPTS + 1} · $progress" }
                                     }
-                                    while (buildResult.conclusion != "success" && buildResult.status == "completed" && attempt < 3) {
+                                    while (buildResult.conclusion != "success" &&
+                                        buildResult.status == "completed" &&
+                                        repairAttempts < MAX_REMOTE_AI_REPAIR_ATTEMPTS) {
+                                        val repairNumber = repairAttempts + 1
                                         val failedDetails = buildResult.details.takeLast(24000)
-                                        activity.runOnUiThread { remoteBuildMessage = "실제 빌드 오류 수집 완료 · AI 자동 수정 $attempt/2 진행 중…" }
+                                        activity.runOnUiThread {
+                                            remoteBuildMessage = "실제 실패 근거 수집 완료 · AI 수정 $repairNumber/$MAX_REMOTE_AI_REPAIR_ATTEMPTS 진행 중…"
+                                        }
                                         val repairPrompt = """너는 Android Gradle 빌드 오류를 수정하는 코딩 에이전트다.
 사용자 요구사항: $request
 프로젝트 파일(현재 저장본): ${store.context().take(42000)}
@@ -426,9 +433,11 @@ $failedDetails
                                             }
                                         }
                                         store.save(repaired)
-                                        attempt += 1
+                                        repairAttempts = repairNumber
                                         buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
-                                            activity.runOnUiThread { remoteBuildMessage = "AI 수정 후 빌드 시도 $attempt/3 · $progress" }
+                                            activity.runOnUiThread {
+                                                remoteBuildMessage = "AI 수정 $repairAttempts/$MAX_REMOTE_AI_REPAIR_ATTEMPTS 후 실제 재검증 · ${repairAttempts + 1}/${MAX_REMOTE_AI_REPAIR_ATTEMPTS + 1} · $progress"
+                                            }
                                         }
                                     }
                                     buildResult
