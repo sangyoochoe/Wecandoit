@@ -337,14 +337,8 @@ jobs:
             find artifacts -type f -print | sort
             APK="$(find artifacts -type f -iname '*.apk' ! -path '*/androidTest/*' -print -quit)"
             TEST_APK="$(find artifacts -type f -iname '*.apk' -path '*/androidTest/*' -print -quit)"
-            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
-              echo "::error::Debug APK not found in downloaded artifacts."
-              exit 1
-            fi
-            if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then
-              echo "::error::Instrumentation APK not found in downloaded artifacts."
-              exit 1
-            fi
+            test -n "$APK" && test -s "$APK" || { echo "::error::Debug APK not found"; exit 1; }
+            test -n "$TEST_APK" && test -s "$TEST_APK" || { echo "::error::Instrumentation APK not found"; exit 1; }
             echo "Using app APK: $APK"
             echo "Using instrumentation APK: $TEST_APK"
             adb wait-for-device
