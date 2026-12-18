@@ -332,34 +332,25 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
-            set -euo pipefail
             echo "--- downloaded APK files ---"
             find artifacts -type f -print | sort
-            APK="$(find artifacts -type f -iname '*.apk' ! -path '*/androidTest/*' -print -quit)"
-            TEST_APK="$(find artifacts -type f -iname '*.apk' -path '*/androidTest/*' -print -quit)"
-            test -n "$APK" && test -s "$APK" || { echo "::error::Debug APK not found"; exit 1; }
-            test -n "$TEST_APK" && test -s "$TEST_APK" || { echo "::error::Instrumentation APK not found"; exit 1; }
-            echo "Using app APK: $APK"
-            echo "Using instrumentation APK: $TEST_APK"
+            test -s artifacts/debug/app-debug.apk
+            test -s artifacts/androidTest/app-debug-androidTest.apk
             adb wait-for-device
             adb shell getprop sys.boot_completed | grep -q 1
-            adb install -r "$APK"
-            adb install -r -t "$TEST_APK"
+            adb install -r artifacts/debug/app-debug.apk
+            adb install -r -t artifacts/androidTest/app-debug-androidTest.apk
             adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner
-            FIXTURE_APK="$(find artifacts/generated-fixture -path '*/debug/*.apk' ! -path '*/androidTest/*' -print -quit)"
-            FIXTURE_TEST_APK="$(find artifacts/generated-fixture -path '*/androidTest/debug/*.apk' -print -quit)"
-            test -s "$FIXTURE_APK"
-            test -s "$FIXTURE_TEST_APK"
-            adb install -r "$FIXTURE_APK"
-            adb install -r -t "$FIXTURE_TEST_APK"
+            test -s artifacts/generated-fixture/debug/app-debug.apk
+            test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
+            adb install -r artifacts/generated-fixture/debug/app-debug.apk
+            adb install -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
-            APP_ID="ai.storyteller.craftanything"
-            adb shell monkey -p "$APP_ID" 1
+            adb shell monkey -p ai.storyteller.craftanything 1
             sleep 10
-            adb shell pidof "$APP_ID"
+            adb shell pidof ai.storyteller.craftanything
             adb shell screencap -p /sdcard/wecandoit-smoke.png
             adb pull /sdcard/wecandoit-smoke.png "$RUNNER_TEMP/wecandoit-emulator-smoke.png"
-
       - name: Upload emulator launch screenshot
         if: always()
         uses: actions/upload-artifact@v4
