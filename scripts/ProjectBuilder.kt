@@ -247,6 +247,7 @@ jobs:
             app/build/reports/androidTests/connected/**/*.html
             craft-anything-smoke.png
             icon-review/*.png
+            CRAFT_ACCEPTANCE_TESTS.json
           if-no-files-found: error
 """
         val readme = """# Generated Android project
@@ -353,7 +354,7 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
 분석 모드: ${if (deepAnalysis) "심층 분석" else "간편 분석"}
 독립 제작 모드: ${if (cleanRoom) "클린룸(원본 코드·리소스 복사 금지)" else "기능 아이디어 참고(복제 금지 원칙 유지)"}
 기존 프로젝트: ${existing.take(30000)}
-개선 반복: $round / 목표 점수 도달 또는 안전 한도 10회
+개선 반복: $round / 목표 점수 도달 또는 안전 한도 20회
 이번 점검 목표: 파일 간 패키지명·Manifest·Gradle 플러그인과 의존성·진입 Activity·Compose 사용·리소스 참조를 서로 대조하고, 발견한 문제를 실제 코드에서 고친다. 빌드 로그나 기기 실행 결과가 제공되지 않았다면 컴파일·실행 성공 여부는 미확인으로 남긴다.
 아이콘 설계 규칙: 앱 아이콘을 프로젝트마다 기본 템플릿이나 임의의 로봇·별·문자 아이콘으로 재사용하지 마라. Study에서 파악한 앱의 핵심 목적, 주요 사용자 행동, 장르·업무 맥락, 시각적 분위기와 선택한 UI 스타일(색상, 형태 언어, 대비, 모서리, 밀도)을 바탕으로 이 프로젝트만의 아이콘 콘셉트를 먼저 정하고 README에 디자인 근거를 기록하라. 작은 크기에서도 알아볼 수 있는 단일 상징 중심으로 단순화하고 전경과 배경의 대비, adaptive icon 안전 영역을 지켜라. 앱 내부 아이콘도 같은 형태 언어와 선 굵기·모서리 규칙을 따르고 기능 의미와 맞는 아이콘을 사용하라. 외부 상표나 기존 앱 로고를 모방하지 마라. 반드시 app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml(adaptive icon), app/src/main/res/drawable/ic_launcher_foreground.xml(108x108 viewport의 VectorDrawable path), app/src/main/res/values/ic_launcher_background.xml(color resource), app/src/main/res/mipmap-anydpi/ic_launcher.xml(Android 7 이하용 단순 VectorDrawable fallback)을 만들고 Manifest의 android:icon이 해당 아이콘 리소스를 참조하게 하라. 전경의 핵심 상징은 adaptive icon 중앙 안전영역 안에 배치하고 가장자리 잘림을 피하라. README에 아이콘 콘셉트, 상징의 의미, UI 색상·형태 규칙과 연결한 이유를 기록하라. round icon을 별도 지정하면 같은 콘셉트로 제공하라.
 기능 인수 테스트 규칙(완료 조건): 아이콘 렌더링 테스트만으로 기능 검증을 대체하지 마라. 사용자가 요청한 각 핵심 MUST 기능/사용자 흐름마다 실제 AndroidJUnit4 계측 테스트를 작성하고, 화면을 열고 입력·탭·상태 변화·결과를 검증하라. 테스트는 가능하면 AndroidX UIAutomator(UiDevice)를 사용해 실제 UI와 상호작용하고, 단순 앱 실행 확인이나 assert(true)만 있는 테스트는 금지한다. app/build.gradle.kts에 androidx.test:uiautomator:2.3.0을 추가하라. 프로젝트 루트에 CRAFT_ACCEPTANCE_TESTS.json을 만들고 {"requirements":[{"id":"feature_01","description":"검증할 사용자 요구사항","testFile":"app/src/androidTest/java/.../GeneratedAppAcceptanceTest.kt","testClass":"GeneratedAppAcceptanceTest","testMethod":"testPrimaryUserFlow"}]} 형식으로 1~12개 요구사항과 정확한 테스트 파일·클래스·메서드를 연결하라. 각 testMethod에는 @Test를 붙이고 실제 UI 상호작용 또는 구체적인 assertion을 포함하라. 핵심 요구사항마다 적어도 하나의 테스트가 있어야 하며, 테스트가 불가능한 항목은 임의로 통과 처리하지 말고 README에 미검증 이유를 기록하라. 이 JSON은 구조 검사에서 실제 파일과 @Test 메서드가 존재하는지 확인된다.아이콘 시각 검증 규칙: app/src/androidTest/java 아래에 AndroidJUnit4 기반 LauncherIconRenderingTest를 추가하라. InstrumentationRegistry.targetContext.packageManager.getApplicationIcon(packageName)으로 실제 패키징된 앱 아이콘을 가져와 Drawable을 Bitmap/Canvas에 32dp, 40dp, 48dp 크기로 각각 렌더링하고 PNG를 context.getExternalFilesDir(null)/icon-review 아래에 저장하라. 테스트는 모든 이미지가 생성되고 알파가 완전히 비어 있지 않은지 확인하라. app/build.gradle.kts에는 testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"와 androidx.test:runner, androidx.test.ext:junit 의존성을 추가하라. README에 캡처 이미지는 자동 미적 평가가 아니라 작은 크기에서의 수동 디자인 검토용이라고 명시하라.
@@ -592,7 +593,7 @@ issues에는 구체적이고 재현 가능한 수정 과제를 넣고, blockers�
         Text("현재 상태: $stage", color = MaterialTheme.colorScheme.primary)
         if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
         if (count > 0) {
-            Text("저장된 파일: ${count}개 · AI 검토 추정치: ${finalAiScore}% · 개선 반복: ${reviewRoundsCompleted}/10 · 목표: ${targetPercent}%")
+            Text("저장된 파일: ${count}개 · AI 검토 추정치: ${finalAiScore}% · 개선 반복: ${reviewRoundsCompleted}/20 · 목표: ${targetPercent}%")
             Text(if (targetReached) "AI 소스 검토 기준 목표 도달 (실제 APK 품질 검증 전)" else "목표 미달 또는 개선 정체 (실제 APK 품질 검증 전)", color = MaterialTheme.colorScheme.primary)
             Text("AI 자체 점검은 소스 검토이며 실제 컴파일·기기 실행 테스트가 아닙니다. 내보낸 프로젝트는 build-apk.sh 또는 GitHub Actions에서 별도로 빌드해야 합니다.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             if (reviewCategoryScores.isNotEmpty()) {
