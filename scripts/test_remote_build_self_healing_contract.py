@@ -15,7 +15,8 @@ class RemoteBuildSelfHealingContractTests(unittest.TestCase):
     def test_remote_build_waits_for_completed_workflow_and_never_guesses_success(self):
         self.assertIn('if (status != "completed") return ResultInfo', REMOTE)
         self.assertIn('if (conclusion != "success")', REMOTE)
-        self.assertIn('conclusion, null, summary', REMOTE)
+        self.assertIn('failureSummary = buildString', REMOTE)
+        self.assertIn('failureSummary', REMOTE)
         self.assertIn('"빌드·에뮬레이터 검증 성공.', REMOTE)
 
     def test_failed_job_logs_are_collected_for_repair(self):
