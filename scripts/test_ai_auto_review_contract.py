@@ -41,7 +41,8 @@ class AiAutoReviewContractTest(unittest.TestCase):
 
     def test_refine_loop_has_a_bounded_round_limit(self):
         self.assertIn('maxRounds in 1..20', ORCHESTRATOR)
-        self.assertIn('maxRounds = 10', BUILDER)
+        self.assertIn('maxRounds = 20', BUILDER)
+        self.assertIn('maxRounds: Int = 20', ORCHESTRATOR)
 
 
 if __name__ == "__main__":
