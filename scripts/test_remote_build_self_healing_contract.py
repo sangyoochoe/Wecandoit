@@ -17,7 +17,7 @@ class RemoteBuildSelfHealingContractTests(unittest.TestCase):
         self.assertIn('if (conclusion != "success")', REMOTE)
         self.assertIn('failureSummary = buildString', REMOTE)
         self.assertIn('failureSummary', REMOTE)
-        self.assertIn('"빌드·에뮬레이터 검증 성공.', REMOTE)
+        self.assertIn('빌드·에뮬레이터 검증 ${if (conclusion == "success"', REMOTE)
 
     def test_failed_job_logs_are_collected_for_repair(self):
         self.assertIn('downloadJobLog("/repos/$owner/$repo/actions/jobs/$jobId/logs", token)', REMOTE)
