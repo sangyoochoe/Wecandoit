@@ -79,3 +79,11 @@ AI 리뷰 목표에 도달해도 UI 문구는 실제 빌드 미검증 상태임�
 `scripts/test_ai_auto_review_contract.py`는 JSON 필드 파싱, 차단 항목의 완료 방지, Refine 피드백 전달, 리뷰 점수와 실행 증거의 분리, UI 표시 및 반복 상한을 검사한다.
 
 이 계약 테스트는 소스 연결을 검증한다. 실제 생성 앱의 기능 정확성, 빌드 성공, 에뮬레이터 동작, 보안 또는 성능을 증명하지는 않는다. 생성형 인수 테스트와 원격 실행 검증은 별도로 수행해야 한다.
+
+## 요구사항별 실제 인수 증거 연결
+
+- 생성 프롬프트는 각 사용자 MUST 요구사항에 `user_requirement_1`, `user_requirement_2` 형태의 안정적인 ID를 부여한다.
+- 생성 프로젝트의 `CRAFT_ACCEPTANCE_TESTS.json`은 각 ID를 실제 AndroidJUnit4 테스트 클래스와 메서드에 연결한다.
+- GitHub Actions는 계측 테스트 XML과 acceptance manifest를 artifact에 포함한다. 테스트가 실패해도 `if: always()` 업로드 단계가 실행되어 실패 증거를 보존한다.
+- 원격 빌드 클라이언트는 XML의 실제 test case를 manifest의 클래스/메서드와 대조한다. 결과가 없거나 실패/skip이면 해당 MUST 요구사항은 통과로 기록하지 않는다.
+- 목표 평가기는 모든 사용자 MUST 요구사항의 최신 실행 증거와 빌드·에뮬레이터 검증이 모두 통과해야 목표 달성으로 판정한다. APK 생성이나 AI 리뷰 점수만으로 완료하지 않는다.
