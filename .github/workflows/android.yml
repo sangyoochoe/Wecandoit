@@ -333,10 +333,20 @@ jobs:
           disable-animations: true
           script: |
             set -euo pipefail
-            APK="$(find artifacts/debug -name '*.apk' -print -quit)"
-            TEST_APK="$(find artifacts/androidTest -name '*.apk' -print -quit)"
-            test -s "$APK"
-            test -s "$TEST_APK"
+            echo "--- downloaded APK files ---"
+            find artifacts -type f -print | sort
+            APK="$(find artifacts -type f -iname '*.apk' ! -path '*/androidTest/*' -print -quit)"
+            TEST_APK="$(find artifacts -type f -iname '*.apk' -path '*/androidTest/*' -print -quit)"
+            if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+              echo "::error::Debug APK not found in downloaded artifacts."
+              exit 1
+            fi
+            if [ -z "$TEST_APK" ] || [ ! -s "$TEST_APK" ]; then
+              echo "::error::Instrumentation APK not found in downloaded artifacts."
+              exit 1
+            fi
+            echo "Using app APK: $APK"
+            echo "Using instrumentation APK: $TEST_APK"
             adb wait-for-device
             adb shell getprop sys.boot_completed | grep -q 1
             adb install -r "$APK"
