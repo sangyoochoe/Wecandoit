@@ -1,6 +1,4 @@
 package ai.storyteller.craftanything
-
-private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 10
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +19,8 @@ import kotlin.coroutines.suspendCoroutine
 import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+
+private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 10
 
 private class GeneratedProjectStore(private val activity: MainActivity) {
     private val root = File(activity.filesDir, "generated-project")
