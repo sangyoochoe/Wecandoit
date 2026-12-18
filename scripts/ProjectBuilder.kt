@@ -238,7 +238,9 @@ jobs:
             adb pull /sdcard/craft-anything-smoke.png craft-anything-smoke.png
             mkdir -p icon-review
             adb pull "/sdcard/Android/data/$APP_ID/files/icon-review/." icon-review/
-      - uses: actions/upload-artifact@v4
+      - name: Upload generated Android validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: generated-android-validation
           path: |
@@ -458,7 +460,33 @@ $failedDetails
                             remoteBuildBusy = false
                             githubToken = ""
                             result.onSuccess { info ->
-                                val buildPassed = info.status == "completed" && info.conclusion == "success" && info.apk != null
+                                val allAcceptancePassed = info.acceptanceResults.isNotEmpty() &&
+                                    info.acceptanceResults.values.all { it }
+                                val buildPassed = info.status == "completed" && info.conclusion == "success" &&
+                                    info.apk != null && allAcceptancePassed
+                                val requirementCount = request
+                                    .split(Regex("(?<=[.!?])\\s+|[;；\\n]+"))
+                                    .map { it.trim().trimStart('-', '•', '*', ' ') }
+                                    .filter { it.isNotBlank() }
+                                    .take(12)
+                                    .ifEmpty { listOf(request.trim()) }.size
+                                for (index in 1..requirementCount) {
+                                    val requirementId = "user_requirement_$index"
+                                    val passed = info.acceptanceResults[requirementId]
+                                    workflow.recordGoalEvidence(CraftGoalEvaluator.Evidence(
+                                        requirementId = requirementId,
+                                        checkId = "github-actions-${info.runId}-$requirementId",
+                                        outcome = when (passed) {
+                                            true -> CraftGoalEvaluator.Outcome.PASSED
+                                            false -> CraftGoalEvaluator.Outcome.FAILED
+                                            null -> CraftGoalEvaluator.Outcome.UNKNOWN
+                                        },
+                                        attainment = if (passed == true) 100.0 else 0.0,
+                                        executed = passed != null && info.status == "completed",
+                                        summary = info.acceptanceSummary.ifBlank { "요구사항별 계측 테스트 결과를 확인할 수 없습니다." }.take(12000),
+                                        timestampMillis = System.currentTimeMillis()
+                                    ))
+                                }
                                 workflow.recordGoalEvidence(CraftGoalEvaluator.Evidence(
                                     requirementId = "android_build_validation",
                                     checkId = "github-actions-${info.runId}",
@@ -475,7 +503,7 @@ $failedDetails
                                 goalEvaluation = workflow.goalEvaluation()
                                 remoteApk = info.apk
                                 remoteBuildMessage = "Run #${info.runId} · ${info.status} · ${info.conclusion ?: "진행 중"}\n${info.details}"
-                                stage = if (info.conclusion == "success" && info.apk != null) "실제 Gradle·에뮬레이터 검증 성공" else "원격 빌드 결과 확인 필요"
+                                stage = if (buildPassed) "실제 Gradle·요구사항별 인수 테스트 검증 성공" else "목표 미달 · 실패 또는 미검증 인수 테스트 확인 필요"
                             }.onFailure {
                                 remoteBuildMessage = "원격 빌드 실패: ${it.message}"
                             }
