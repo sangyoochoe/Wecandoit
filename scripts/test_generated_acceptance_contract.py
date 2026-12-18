@@ -21,6 +21,13 @@ class GeneratedAcceptanceContractTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, BUILDER)
 
+    def test_acceptance_ids_map_to_user_goal_requirements_and_artifacts_survive_failure(self):
+        self.assertIn('"id":"user_requirement_1"', BUILDER)
+        self.assertIn('user_requirement_1, user_requirement_2', BUILDER)
+        self.assertIn('CRAFT_ACCEPTANCE_TESTS.json', BUILDER)
+        self.assertIn('if: always()', BUILDER)
+        self.assertIn('outputs/androidTest-results/connected', BUILDER)
+
     def test_generation_prompt_requires_real_core_flow_tests(self):
         for marker in (
             "각 핵심 MUST 기능/사용자 흐름마다 실제 AndroidJUnit4 계측 테스트",
