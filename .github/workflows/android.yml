@@ -338,13 +338,15 @@ jobs:
             test -s artifacts/androidTest/app-debug-androidTest.apk
             adb wait-for-device
             adb shell getprop sys.boot_completed | grep -q 1
-            adb install -r artifacts/debug/app-debug.apk
-            adb install -r -t artifacts/androidTest/app-debug-androidTest.apk
+            adb shell settings put global package_verifier_enable 0
+            adb shell settings put global verifier_verify_adb_installs 0
+            adb install --no-streaming -r artifacts/debug/app-debug.apk
+            adb install --no-streaming -r -t artifacts/androidTest/app-debug-androidTest.apk
             adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner
             test -s artifacts/generated-fixture/debug/app-debug.apk
             test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
-            adb install -r artifacts/generated-fixture/debug/app-debug.apk
-            adb install -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
+            adb install --no-streaming -r artifacts/generated-fixture/debug/app-debug.apk
+            adb install --no-streaming -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
             adb shell monkey -p ai.storyteller.craftanything 1
             sleep 10
