@@ -218,7 +218,7 @@ internal class RemoteAndroidBuild(private val context: Context) {
         } else {
             acceptanceNotes += "CRAFT_ACCEPTANCE_TESTS.json artifact가 없어 요구사항별 검증 결과를 확인할 수 없습니다."
         }
-        val acceptanceSummary = acceptanceNotes.joinToString("\\n")
+        val acceptanceSummary = acceptanceNotes.joinToString("\n")
         val detail = listOf(
             failureSummary,
             "빌드·에뮬레이터 검증 ${if (conclusion == "success" && acceptanceResults.isNotEmpty() && acceptanceResults.values.all { it }) "성공" else "미완료"}. APK: ${apk?.name ?: "없음"}",
