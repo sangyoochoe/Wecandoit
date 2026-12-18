@@ -23,7 +23,9 @@ class RemoteBuildSelfHealingContractTests(unittest.TestCase):
         self.assertIn("append(logText.takeLast(24000))", REMOTE)
 
     def test_ai_repair_is_bounded_and_requires_an_actual_retry(self):
-        self.assertIn('private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 10', BUILDER)
+        self.assertIn('private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 20', BUILDER)
+        self.assertIn('attemptedSourceFingerprints.add(repairedFingerprint)', BUILDER)
+        self.assertIn('동일한 소스를 다시 반환', BUILDER)
         self.assertIn('repairAttempts < MAX_REMOTE_AI_REPAIR_ATTEMPTS', BUILDER)
         self.assertIn('repairAttempts = repairNumber', BUILDER)
         self.assertNotIn('attempt < 3', BUILDER)
