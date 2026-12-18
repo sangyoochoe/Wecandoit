@@ -392,6 +392,7 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("실제 Android 빌드 · 에뮬레이터 검증", style = MaterialTheme.typography.titleMedium)
                 Text("생성 프로젝트를 사용자가 지정한 비어 있는 전용 GitHub 저장소에 올리고, GitHub Actions에서 Gradle 빌드와 Android Emulator 실행을 수행합니다. 기존 저장소 파일은 덮어쓰지 않습니다.", style = MaterialTheme.typography.bodySmall)
+                Text("실제 빌드가 실패하면 실패 로그를 근거로 AI가 최대 10회 수정·재검증합니다. 10회 후에도 실패하면 미완료로 보고하며 성공으로 처리하지 않습니다.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(githubOwner, { githubOwner = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("GitHub 사용자명 또는 조직") })
                 OutlinedTextField(githubRepo, { githubRepo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("비어 있는 전용 저장소 이름") })
                 OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub PAT (화면에 숨김)") })
