@@ -45,7 +45,7 @@ class RemoteBuildSelfHealingContractTests(unittest.TestCase):
         self.assertIn('requirementId = "android_build_validation"', BUILDER)
         self.assertIn('CraftGoalEvaluator.Outcome.PASSED', BUILDER)
         self.assertIn('CraftGoalEvaluator.Outcome.FAILED', BUILDER)
-        self.assertIn('executed = info.status == "completed"', BUILDER)
+        self.assertIn('executed = passed != null && info.status == "completed"', BUILDER)
         self.assertIn('info.acceptanceResults.values.all { it }', BUILDER)
         self.assertIn('requirementId = requirementId', BUILDER)
         self.assertIn('CRAFT_ACCEPTANCE_TESTS.json', REMOTE)
