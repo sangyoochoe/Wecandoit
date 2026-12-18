@@ -17,10 +17,11 @@ import org.json.JSONObject
 import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 import java.io.File
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 10
+private const val MAX_REMOTE_AI_REPAIR_ATTEMPTS = 20
 
 private class GeneratedProjectStore(private val activity: MainActivity) {
     private val root = File(activity.filesDir, "generated-project")
@@ -386,13 +387,13 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
         } }
         Text("목표 달성 기준: ${targetPercent}%", style = MaterialTheme.typography.titleMedium)
         Slider(value = targetPercent.toFloat(), onValueChange = { targetPercent = it.toInt().coerceIn(70, 100) }, valueRange = 70f..100f, steps = 29, enabled = !busy)
-        Text("AI가 소스를 검토해 목표에 접근하도록 최대 10회 개선합니다. 실제 빌드·실행 점수는 별도 검증이 필요합니다.", style = MaterialTheme.typography.bodySmall)
+        Text("AI가 목표 점수와 미해결 항목을 기준으로 최대 20회까지 개선합니다. 목표를 달성하면 일찍 종료하고, 반복 정체 시 중단합니다. 실제 빌드·실행 점수는 별도 검증이 필요합니다.", style = MaterialTheme.typography.bodySmall)
 
         Card(shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("실제 Android 빌드 · 에뮬레이터 검증", style = MaterialTheme.typography.titleMedium)
                 Text("생성 프로젝트를 사용자가 지정한 비어 있는 전용 GitHub 저장소에 올리고, GitHub Actions에서 Gradle 빌드와 Android Emulator 실행을 수행합니다. 기존 저장소 파일은 덮어쓰지 않습니다.", style = MaterialTheme.typography.bodySmall)
-                Text("실제 빌드가 실패하면 실패 로그를 근거로 AI가 최대 10회 수정·재검증합니다. 10회 후에도 실패하면 미완료로 보고하며 성공으로 처리하지 않습니다.", style = MaterialTheme.typography.bodySmall)
+                Text("실제 빌드가 실패하면 실패 로그를 근거로 AI가 최대 20회까지 수정·재검증합니다. 동일한 소스를 반복 반환하면 정체로 판단해 중단하며, 한도 도달 시 미완료로 보고합니다. 테스트 성공 증거 없이는 완료로 처리하지 않습니다.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(githubOwner, { githubOwner = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("GitHub 사용자명 또는 조직") })
                 OutlinedTextField(githubRepo, { githubRepo = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("비어 있는 전용 저장소 이름") })
                 OutlinedTextField(githubToken, { githubToken = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("GitHub PAT (화면에 숨김)") })
@@ -406,6 +407,11 @@ ${if (refine) "기존 프로젝트를 검토해 누락과 컴파일 가능성 �
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
                                     var repairAttempts = 0
+                                    val attemptedSourceFingerprints = mutableSetOf<String>()
+                                    fun sourceFingerprint(): String = MessageDigest.getInstance("SHA-256")
+                                        .digest(store.context().toByteArray(Charsets.UTF_8))
+                                        .joinToString("") { byte -> "%02x".format(byte) }
+                                    attemptedSourceFingerprints.add(sourceFingerprint())
                                     var buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
                                         activity.runOnUiThread { remoteBuildMessage = "최초 실제 검증 · 1/${MAX_REMOTE_AI_REPAIR_ATTEMPTS + 1} · $progress" }
                                     }
@@ -434,6 +440,10 @@ $failedDetails
                                             }
                                         }
                                         store.save(repaired)
+                                        val repairedFingerprint = sourceFingerprint()
+                                        check(attemptedSourceFingerprints.add(repairedFingerprint)) {
+                                            "AI가 이전과 동일한 소스를 다시 반환했습니다. 진전이 없어 자동 수정을 중단합니다."
+                                        }
                                         repairAttempts = repairNumber
                                         buildResult = RemoteAndroidBuild(activity).publishAndBuild(githubOwner.trim(), githubRepo.trim(), githubToken, store.rootDir()) { progress ->
                                             activity.runOnUiThread {
@@ -543,7 +553,7 @@ issues에는 구체적이고 재현 가능한 수정 과제를 넣고, blockers�
 """
                 },
                 targetScore = targetPercent,
-                maxRounds = 10,
+                maxRounds = 20,
                 onStage = { stage = it },
                 onComplete = { result ->
                     busy = false
