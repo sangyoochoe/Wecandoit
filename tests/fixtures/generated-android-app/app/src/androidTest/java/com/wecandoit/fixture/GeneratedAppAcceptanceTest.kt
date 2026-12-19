@@ -18,12 +18,15 @@ class GeneratedAppAcceptanceTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
             ?: error("Launcher activity missing")
-        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        intent.addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
         device.waitForIdle()
 
-        val input = device.findObject(By.res("com.wecandoit.fixture", "todo_input"))
-            ?: error("Todo input not found")
+        val inputSelector = By.res(context.packageName, "todo_input")
+        check(device.wait(androidx.test.uiautomator.Until.hasObject(inputSelector), 15_000)) {
+            "Todo input not found after launch; package=${context.packageName}; hierarchy=${device.dumpWindowHierarchy(java.io.File.createTempFile(\"todo-window\", \".xml\"))}"
+        }
+        val input = device.findObject(inputSelector) ?: error("Todo input disappeared after wait")
         input.text = "CI 인수 테스트"
         device.findObject(By.res("com.wecandoit.fixture", "add_button"))?.click()
             ?: error("Add button not found")
