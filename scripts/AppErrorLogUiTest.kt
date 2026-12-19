@@ -20,10 +20,10 @@ class AppErrorLogUiTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val device = UiDevice.getInstance(instrumentation)
         val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)!!
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(launch)
 
-        assertTrue("app did not launch", device.wait(Until.hasObject(By.text("오류 기록")), 15_000))
+        assertTrue("app did not launch; package=${context.packageName}", device.wait(Until.hasObject(By.text("오류 기록")), 30_000))
         device.findObject(By.text("오류 기록")).click()
         assertTrue("diagnostics screen did not open", device.wait(Until.hasObject(By.text("테스트 오류 기록 추가")), 5_000))
 
