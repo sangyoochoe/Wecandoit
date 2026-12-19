@@ -12,7 +12,10 @@ import java.util.zip.ZipInputStream
 
 /** Publishes a generated app to a dedicated empty repository and runs its CI workflow. */
 internal class RemoteAndroidBuild(private val context: Context) {
-    data class ResultInfo(val runId: Long, val status: String, val conclusion: String?, val apk: File?, val details: String)
+    data class ResultInfo(
+        val runId: Long, val status: String, val conclusion: String?, val apk: File?, val details: String,
+        val acceptanceResults: Map<String, Boolean> = emptyMap(), val acceptanceSummary: String = ""
+    )
 
     private fun request(method: String, path: String, token: String, body: JSONObject? = null): Pair<Int, String> {
         val conn = URL("https://api.github.com$path").openConnection() as HttpURLConnection
@@ -129,10 +132,11 @@ internal class RemoteAndroidBuild(private val context: Context) {
         val status = finalRun.optString("status")
         val conclusion = finalRun.optString("conclusion").takeIf { it.isNotBlank() }
         if (status != "completed") return ResultInfo(runId, status, conclusion, null, "빌드가 아직 실행 중입니다.")
+        var failureSummary = ""
         if (conclusion != "success") {
             val (code, text) = request("GET", "/repos/$owner/$repo/actions/runs/$runId/jobs", token)
             val jobs = check(code, text, 200..200, "빌드 로그 조회").optJSONArray("jobs")
-            val summary = buildString {
+            failureSummary = buildString {
                 if (jobs != null) for (i in 0 until jobs.length()) {
                     val job = jobs.getJSONObject(i)
                     append(job.optString("name")).append(": ").append(job.optString("conclusion")).append("\n")
@@ -144,18 +148,19 @@ internal class RemoteAndroidBuild(private val context: Context) {
                     if (job.optString("conclusion") == "failure") {
                         val jobId = job.optLong("id")
                         val logText = runCatching { downloadJobLog("/repos/$owner/$repo/actions/jobs/$jobId/logs", token) }.getOrDefault("")
-                        if (logText.isNotBlank()) append("\\n--- 실패 job 로그 발췌 ---\\n").append(logText.takeLast(24000)).append("\\n")
+                        if (logText.isNotBlank()) append("\n--- 실패 job 로그 발췌 ---\n").append(logText.takeLast(24000)).append("\n")
                     }
                 }
-            }
-            return ResultInfo(runId, status, conclusion, null, summary.ifBlank { "GitHub Actions 빌드 실패" })
+            }.ifBlank { "GitHub Actions 빌드 실패" }
         }
-        onProgress("빌드 artifact 다운로드")
+        onProgress("빌드 artifact 및 테스트 결과 다운로드")
+
         val (artifactCode, artifactText) = request("GET", "/repos/$owner/$repo/actions/runs/$runId/artifacts", token)
         val artifacts = check(artifactCode, artifactText, 200..200, "artifact 조회").optJSONArray("artifacts") ?: error("빌드 artifact가 없습니다.")
         val artifact = (0 until artifacts.length()).map { artifacts.getJSONObject(it) }
             .firstOrNull { !it.optBoolean("expired") && it.optString("name") == "generated-android-validation" }
-            ?: error("generated-android-validation artifact를 찾을 수 없습니다.")
+            ?: return ResultInfo(runId, status, conclusion, null,
+                listOf(failureSummary, "generated-android-validation artifact를 찾을 수 없습니다.").filter { it.isNotBlank() }.joinToString("\n"))
         val zipFile = File(context.filesDir, "remote-build-$runId.zip")
         downloadArtifact("/repos/$owner/$repo/actions/artifacts/${artifact.getLong("id")}/zip", token, zipFile)
         val output = File(context.filesDir, "remote-build-$runId").apply { deleteRecursively(); mkdirs() }
@@ -172,7 +177,54 @@ internal class RemoteAndroidBuild(private val context: Context) {
         }
         zipFile.delete()
         val apk = output.walkTopDown().firstOrNull { it.isFile && it.extension.equals("apk", true) }
-        return ResultInfo(runId, status, conclusion, apk, "빌드·에뮬레이터 검증 성공. APK: ${apk?.name ?: "없음"}")
+        val manifest = File(output, "CRAFT_ACCEPTANCE_TESTS.json")
+        val acceptanceResults = linkedMapOf<String, Boolean>()
+        val acceptanceNotes = mutableListOf<String>()
+        if (manifest.isFile) {
+            val requirements = JSONObject(manifest.readText()).optJSONArray("requirements")
+                ?: error("인수 테스트 manifest에 requirements 배열이 없습니다.")
+            val xmlFiles = output.walkTopDown().filter { it.isFile && it.extension.equals("xml", true) &&
+                it.path.contains("androidTest-results") }.toList()
+            fun attr(attrs: String, key: String): String? =
+                Regex("""\b${Regex.escape(key)}="([^"]*)"""").find(attrs)?.groupValues?.get(1)
+            val cases = mutableListOf<Triple<String, String, Boolean>>()
+            val casePattern = Regex("""<testcase\b([^>]*?)(?:/>|>([\s\S]*?)</testcase>)""")
+            for (file in xmlFiles) {
+                val xml = file.readText()
+                for (match in casePattern.findAll(xml)) {
+                    val attrs = match.groupValues[1]
+                    val body = match.groups[2]?.value.orEmpty()
+                    val className = attr(attrs, "classname").orEmpty()
+                    val method = attr(attrs, "name").orEmpty()
+                    if (className.isNotBlank() && method.isNotBlank()) {
+                        cases += Triple(className, method, !Regex("<(failure|error|skipped)\\b").containsMatchIn(body))
+                    }
+                }
+            }
+            for (index in 0 until requirements.length()) {
+                val item = requirements.getJSONObject(index)
+                val id = item.getString("id")
+                val testClass = item.getString("testClass")
+                val testMethod = item.getString("testMethod")
+                val matching = cases.filter { (className, method, _) ->
+                    (className == testClass || className.endsWith(".$testClass")) &&
+                        (method == testMethod || method.startsWith("$testMethod["))
+                }
+                val passed = matching.isNotEmpty() && matching.all { it.third }
+                acceptanceResults[id] = passed
+                acceptanceNotes += "$id ($testClass.$testMethod): ${if (passed) "PASS" else if (matching.isEmpty()) "NO RESULT" else "FAIL"}"
+            }
+            require(acceptanceResults.isNotEmpty()) { "실제 인수 테스트 결과를 찾을 수 없습니다. XML 보고서가 artifact에 포함됐는지 확인하세요." }
+        } else {
+            acceptanceNotes += "CRAFT_ACCEPTANCE_TESTS.json artifact가 없어 요구사항별 검증 결과를 확인할 수 없습니다."
+        }
+        val acceptanceSummary = acceptanceNotes.joinToString("\n")
+        val detail = listOf(
+            failureSummary,
+            "빌드·에뮬레이터 검증 ${if (conclusion == "success" && acceptanceResults.isNotEmpty() && acceptanceResults.values.all { it }) "성공" else "미완료"}. APK: ${apk?.name ?: "없음"}",
+            acceptanceSummary
+        ).filter { it.isNotBlank() }.joinToString("\n")
+        return ResultInfo(runId, status, conclusion, apk, detail, acceptanceResults, acceptanceSummary)
     }
 
     private fun downloadJobLog(path: String, token: String): String {
