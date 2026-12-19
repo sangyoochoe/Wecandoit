@@ -24,7 +24,7 @@ class GeneratedAppAcceptanceTest {
 
         val inputSelector = By.res(context.packageName, "todo_input")
         check(device.wait(androidx.test.uiautomator.Until.hasObject(inputSelector), 15_000)) {
-            "Todo input not found after launch; package=${context.packageName}; hierarchy=${device.dumpWindowHierarchy(java.io.File.createTempFile(\"todo-window\", \".xml\"))}"
+            "Todo input not found after launch; package=${context.packageName}"
         }
         val input = device.findObject(inputSelector) ?: error("Todo input disappeared after wait")
         input.text = "CI 인수 테스트"
