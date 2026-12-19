@@ -16,6 +16,10 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 | `vendor/pty4j` | https://github.com/JetBrains/pty4j | `77314d8459911ac52dcce5388235f02a4546afe2` | Candidate pseudo-terminal for desktop/server JVM execution workers. It can support interactive host-side commands, but is not an Android terminal backend. | EPL-1.0. Keep isolated and review EPL obligations before bundling or modifying. |
 | `vendor/appium` | https://github.com/appium/appium | `36a70490d3194dc7c08dec848e9fa64aec232f85` | Candidate external mobile-app automation test service for install/launch/UI acceptance on a test host. It is not a runtime dependency of the Android APK. | Apache-2.0. Preserve LICENSE and NOTICE; provision Appium drivers and Android test infrastructure separately. |
 
+## Evaluated but not pinned
+
+- Continue (`continuedev/continue`) was reviewed but intentionally not added: its upstream README states that the repository is read-only and no longer actively maintained. Prefer actively maintained agent/tooling projects for new integration work.
+
 ## Integration rules
 
 1. Craft Anything remains the product architecture and source of truth for target understanding, evidence, user approvals, workflow state, checking and refinement. These submodules are supporting engines, not replacements for that mission.
