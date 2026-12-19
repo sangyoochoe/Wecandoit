@@ -11,6 +11,10 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 | `vendor/composeflow` | https://github.com/ComposeFlow/ComposeFlow | `3347013354285e6103a9a693aff5f77b74e37912` | Candidate visual Compose app builder, component/state model, live preview and project export. | Apache-2.0. Retain LICENSE and NOTICE. |
 | `vendor/dyad` | https://github.com/dyad-sh/dyad | `ca3dce0861ec211ab7f0c1782ed6d5262a35cd0e` | Candidate local AI coding workspace, project lifecycle, agent orchestration and file-change workflow. | Root Apache-2.0; `src/pro` has a separate Functional Source License. Do not treat the whole tree as Apache-2.0. |
 | `vendor/bolt.diy` | https://github.com/stackblitz-labs/bolt.diy | `5b1f276f26c0f116c88833ecf9d36c54a7f1135d` | Candidate browser/web app creation engine and multi-provider LLM workflow. | MIT. Check any separately licensed runtime/service dependencies before deployment. |
+| `vendor/openhands-sdk` | https://github.com/OpenHands/software-agent-sdk | `e677905b39d15d3a112caa5f046aa98a39c72a1a` | Candidate host-side coding-agent SDK, workspace/file tools, terminal tools and Agent Server API. Use as a remote/local execution service behind a Wecandoit adapter, not as Android in-process code. | MIT. Preserve LICENSE and attribution; audit Python runtime and tool permissions before deployment. |
+| `vendor/mcp-kotlin-sdk` | https://github.com/modelcontextprotocol/kotlin-sdk | `59fa923f3c7dc77f1e7162a370fe4fe8f59562aa` | Candidate Kotlin MCP client/server protocol layer for connecting tools, resources and prompts. | Mixed licensing transition: new/relicensed code Apache-2.0; some existing contributions remain MIT. Preserve upstream LICENSE and inspect file-level notices before redistribution. |
+| `vendor/pty4j` | https://github.com/JetBrains/pty4j | `77314d8459911ac52dcce5388235f02a4546afe2` | Candidate pseudo-terminal for desktop/server JVM execution workers. It can support interactive host-side commands, but is not an Android terminal backend. | EPL-1.0. Keep isolated and review EPL obligations before bundling or modifying. |
+| `vendor/appium` | https://github.com/appium/appium | `36a70490d3194dc7c08dec848e9fa64aec232f85` | Candidate external mobile-app automation test service for install/launch/UI acceptance on a test host. It is not a runtime dependency of the Android APK. | Apache-2.0. Preserve LICENSE and NOTICE; provision Appium drivers and Android test infrastructure separately. |
 
 ## Integration rules
 
@@ -21,17 +25,24 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 5. Do not import VibeApp GPL-3.0 code into a differently licensed distributable until the licensing implications have been resolved.
 6. Do not import Dyad's `src/pro` into the Apache-licensed portion without separately complying with its license.
 7. Preserve upstream copyright, license, NOTICE and attribution files. Record all local modifications explicitly.
+8. Treat OpenHands SDK and PTY4J as host-side execution components. Never assume their process/native dependencies run inside Android.
+9. Treat Appium as a separate test-host service. Keep existing Android instrumentation tests as the baseline and add Appium only when a reproducible test-host workflow is available.
+10. MCP Kotlin SDK's license is transitioning; preserve the full upstream source and review individual notices before copying or redistributing any source files.
 
 ## Checkout
 
 Clone with `--recurse-submodules`, or run `git submodule update --init --recursive` after cloning. The normal Android build does not yet depend on these submodules; existing CI remains the compatibility baseline while each engine is evaluated and integrated behind explicit adapters.
 
-## First integration sequence
+## Integration sequence
 
 - [ ] Verify the pinned Craft Anything source against the Android workflow and restore the failing emulator launch/diagnostics test.
 - [ ] Map Craft Anything's Rust agent/rebuild runtime and Android platform gaps; keep the Study → Build → Check → Refine event contract.
 - [ ] Evaluate ComposeFlow as a separately built visual editor and define project interchange with Craft Anything.
 - [ ] Evaluate VibeApp in an isolated GPL-3.0 sandbox; compare its build/repair pipeline against the current Android generator.
+- [ ] Define an MCP tool contract and test the Kotlin SDK as a client before exposing any privileged tools.
+- [ ] Prototype OpenHands SDK behind a host-side service boundary with workspace isolation and explicit command/file permissions.
+- [ ] Evaluate PTY4J only on supported host OS targets; do not wire it into Android app runtime.
+- [ ] Add Appium host-side smoke tests only after emulator provisioning, driver installation and stable app identifiers are documented.
 - [ ] Evaluate Dyad and bolt.diy as desktop/web workspaces, not as replacements for native Android generation.
 - [ ] Add end-to-end acceptance tests before connecting any engine to the main user flow.
 

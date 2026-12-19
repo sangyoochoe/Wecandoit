@@ -13,3 +13,15 @@
 [submodule "vendor/bolt.diy"]
 	path = vendor/bolt.diy
 	url = https://github.com/stackblitz-labs/bolt.diy.git
+[submodule "vendor/openhands-sdk"]
+	path = vendor/openhands-sdk
+	url = https://github.com/OpenHands/software-agent-sdk.git
+[submodule "vendor/mcp-kotlin-sdk"]
+	path = vendor/mcp-kotlin-sdk
+	url = https://github.com/modelcontextprotocol/kotlin-sdk.git
+[submodule "vendor/pty4j"]
+	path = vendor/pty4j
+	url = https://github.com/JetBrains/pty4j.git
+[submodule "vendor/appium"]
+	path = vendor/appium
+	url = https://github.com/appium/appium.git
