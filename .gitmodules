@@ -1,0 +1,15 @@
+[submodule "vendor/craft-anything"]
+	path = vendor/craft-anything
+	url = https://github.com/storytold/craft-anything.git
+[submodule "vendor/vibeapp"]
+	path = vendor/vibeapp
+	url = https://github.com/Skykai521/VibeApp.git
+[submodule "vendor/composeflow"]
+	path = vendor/composeflow
+	url = https://github.com/ComposeFlow/ComposeFlow.git
+[submodule "vendor/dyad"]
+	path = vendor/dyad
+	url = https://github.com/dyad-sh/dyad.git
+[submodule "vendor/bolt.diy"]
+	path = vendor/bolt.diy
+	url = https://github.com/stackblitz-labs/bolt.diy.git
