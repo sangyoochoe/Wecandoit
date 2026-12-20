@@ -33,7 +33,11 @@ internal class ToolPolicy(
             require(writes.all { it in allowed }) {
                 "MCP_WRITE_TOOLS must be a subset of MCP_ALLOWED_TOOLS"
             }
-            return ToolPolicy(allowed, writes, env["WECANDOIT_APPROVAL_TOKEN"].orEmpty())
+            val approval = env["WECANDOIT_APPROVAL_TOKEN"].orEmpty()
+            require(writes.isEmpty() || approval.length >= 24) {
+                "WECANDOIT_APPROVAL_TOKEN must contain at least 24 characters when write tools are enabled"
+            }
+            return ToolPolicy(allowed, writes, approval)
         }
     }
 }
