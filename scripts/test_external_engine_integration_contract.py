@@ -20,8 +20,8 @@ class ExternalEngineIntegrationContractTests(unittest.TestCase):
         for marker in (
             '"appium:automationName": "UiAutomator2"',
             '"appium:appPackage": packageName',
-            '"/source"',
-            '"/screenshot"',
+            '${sessionId}/source',
+            '${sessionId}/screenshot',
             "APPIUM_SMOKE_OK",
         ):
             with self.subTest(marker=marker):
