@@ -15,6 +15,8 @@ class ExternalEngineIntegrationContractTests(unittest.TestCase):
         self.assertIn("npm install --global appium@2", WORKFLOW)
         self.assertIn("appium driver install uiautomator2", WORKFLOW)
         self.assertIn("scripts/appium_android_smoke.mjs", WORKFLOW)
+        self.assertIn("APP_PACKAGE=ai.storyteller.craftanything", WORKFLOW)
+        self.assertIn("APP_PACKAGE=com.wecandoit.fixture", WORKFLOW)
 
     def test_appium_smoke_creates_session_and_collects_real_device_evidence(self):
         for marker in (
@@ -23,6 +25,8 @@ class ExternalEngineIntegrationContractTests(unittest.TestCase):
             '${sessionId}/source',
             '${sessionId}/screenshot',
             "APPIUM_SMOKE_OK",
+            "appium-\u0024{safeName}-smoke.png",
+            "appium-\u0024{safeName}-hierarchy.xml",
         ):
             with self.subTest(marker=marker):
                 self.assertIn(marker, APPIUM)
