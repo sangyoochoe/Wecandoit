@@ -22,7 +22,7 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 
 ## Implemented connection slice
 
-- Appium is connected to the opt-in `emulator-smoke` GitHub Actions job as a host-side UiAutomator2 WebDriver runner. `scripts/appium_android_smoke.mjs` launches the installed app, retrieves the real accessibility hierarchy and screenshot, and fails the job if the session or evidence is missing.
+- Appium is connected to the opt-in `emulator-smoke` GitHub Actions job as a host-side UiAutomator2 WebDriver runner. `scripts/appium_android_smoke.mjs` launches the installed app, retrieves the real accessibility hierarchy and screenshot, and fails the job if the session or evidence is missing. The first integration run built both APKs successfully; its emulator step exposed a shell-line splitting issue in the readiness loop, which has been corrected and is being revalidated.
 - The integration branch now runs the Android workflow on pushes so Kotlin compilation, Rust tests, generated-app fixture builds, and source-contract tests can validate changes. The Appium device run remains opt-in through workflow dispatch or the `[emulator-smoke]` commit marker.
 - OpenHands SDK, MCP Kotlin SDK, and PTY4J remain pinned source dependencies only at this point. No Android app code yet calls their APIs; the next implementation requires a host execution service boundary, MCP transport/tool permission model, and supported desktop/JVM target. Their presence in `vendor/` is not proof of runtime integration.
 
