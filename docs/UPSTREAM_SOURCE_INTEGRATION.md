@@ -14,11 +14,17 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 | `vendor/openhands-sdk` | https://github.com/OpenHands/software-agent-sdk | `e677905b39d15d3a112caa5f046aa98a39c72a1a` | Candidate host-side coding-agent SDK, workspace/file tools, terminal tools and Agent Server API. Use as a remote/local execution service behind a Wecandoit adapter, not as Android in-process code. | MIT. Preserve LICENSE and attribution; audit Python runtime and tool permissions before deployment. |
 | `vendor/mcp-kotlin-sdk` | https://github.com/modelcontextprotocol/kotlin-sdk | `59fa923f3c7dc77f1e7162a370fe4fe8f59562aa` | Candidate Kotlin MCP client/server protocol layer for connecting tools, resources and prompts. | Mixed licensing transition: new/relicensed code Apache-2.0; some existing contributions remain MIT. Preserve upstream LICENSE and inspect file-level notices before redistribution. |
 | `vendor/pty4j` | https://github.com/JetBrains/pty4j | `77314d8459911ac52dcce5388235f02a4546afe2` | Candidate pseudo-terminal for desktop/server JVM execution workers. It can support interactive host-side commands, but is not an Android terminal backend. | EPL-1.0. Keep isolated and review EPL obligations before bundling or modifying. |
-| `vendor/appium` | https://github.com/appium/appium | `36a70490d3194dc7c08dec848e9fa64aec232f85` | Candidate external mobile-app automation test service for install/launch/UI acceptance on a test host. It is not a runtime dependency of the Android APK. | Apache-2.0. Preserve LICENSE and NOTICE; provision Appium drivers and Android test infrastructure separately. |
+| `vendor/appium` | https://github.com/appium/appium | `36a70490d3194dc7c08dec848e9fa64aec232f85` | Host-side mobile automation runner. The opt-in emulator workflow now starts Appium + UiAutomator2, creates a WebDriver session against the built Wecandoit APK, and captures UI hierarchy and screenshot evidence. It is not a runtime dependency of the Android APK. | Apache-2.0. Preserve LICENSE and NOTICE; provision Appium drivers and Android test infrastructure separately. |
 
 ## Evaluated but not pinned
 
 - Continue (`continuedev/continue`) was reviewed but intentionally not added: its upstream README states that the repository is read-only and no longer actively maintained. Prefer actively maintained agent/tooling projects for new integration work.
+
+## Implemented connection slice
+
+- Appium is connected to the opt-in `emulator-smoke` GitHub Actions job as a host-side UiAutomator2 WebDriver runner. `scripts/appium_android_smoke.mjs` launches the installed app, retrieves the real accessibility hierarchy and screenshot, and fails the job if the session or evidence is missing.
+- The integration branch now runs the Android workflow on pushes so Kotlin compilation, Rust tests, generated-app fixture builds, and source-contract tests can validate changes. The Appium device run remains opt-in through workflow dispatch or the `[emulator-smoke]` commit marker.
+- OpenHands SDK, MCP Kotlin SDK, and PTY4J remain pinned source dependencies only at this point. No Android app code yet calls their APIs; the next implementation requires a host execution service boundary, MCP transport/tool permission model, and supported desktop/JVM target. Their presence in `vendor/` is not proof of runtime integration.
 
 ## Integration rules
 
@@ -46,7 +52,10 @@ Clone with `--recurse-submodules`, or run `git submodule update --init --recursi
 - [ ] Define an MCP tool contract and test the Kotlin SDK as a client before exposing any privileged tools.
 - [ ] Prototype OpenHands SDK behind a host-side service boundary with workspace isolation and explicit command/file permissions.
 - [ ] Evaluate PTY4J only on supported host OS targets; do not wire it into Android app runtime.
-- [ ] Add Appium host-side smoke tests only after emulator provisioning, driver installation and stable app identifiers are documented.
+- [x] Add Appium host-side smoke tests with emulator provisioning, UiAutomator2 driver installation, stable package identification and captured UI evidence.
+- [ ] Implement the MCP Kotlin SDK client adapter and connect approved MCP tools to the Study/Build/Check/Refine coordinator.
+- [ ] Prototype the OpenHands SDK behind a host-side service boundary with workspace isolation and explicit command/file permissions; connect Android only through an authenticated remote API.
+- [ ] Integrate PTY4J into a separately built desktop/JVM worker only after a desktop target exists; do not include it in the Android APK.
 - [ ] Evaluate Dyad and bolt.diy as desktop/web workspaces, not as replacements for native Android generation.
 - [ ] Add end-to-end acceptance tests before connecting any engine to the main user flow.
 
