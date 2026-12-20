@@ -314,6 +314,15 @@ internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, 
     var githubOwner by remember { mutableStateOf("") }
     var githubRepo by remember { mutableStateOf("") }
     var githubToken by remember { mutableStateOf("") }
+    val mcpBridgeClient = remember(activity) { McpBridgeClient() }
+    var mcpBridgeUrl by remember { mutableStateOf("") }
+    var mcpApiToken by remember { mutableStateOf("") }
+    var mcpApprovalToken by remember { mutableStateOf("") }
+    var mcpTools by remember { mutableStateOf(emptyList<McpBridgeTool>()) }
+    var mcpToolName by remember { mutableStateOf("") }
+    var mcpArguments by remember { mutableStateOf("{}") }
+    var mcpResult by remember { mutableStateOf("") }
+    var mcpBusy by remember { mutableStateOf(false) }
     var remoteBuildBusy by remember { mutableStateOf(false) }
     var remoteBuildMessage by remember { mutableStateOf("") }
     var remoteApk by remember { mutableStateOf<File?>(null) }
@@ -518,6 +527,65 @@ $failedDetails
                     }
                 }
                 if (remoteBuildMessage.isNotBlank()) Text(remoteBuildMessage, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MCP 호스트 도구", style = MaterialTheme.typography.titleMedium)
+                Text("별도 호스트에 설치한 Wecandoit MCP 브리지의 허용 도구만 조회하고, 실행은 사용자가 직접 승인합니다. 토큰은 화면 임시 상태에만 보관합니다.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(mcpBridgeUrl, { mcpBridgeUrl = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("MCP 브리지 HTTPS 주소") })
+                OutlinedTextField(mcpApiToken, { mcpApiToken = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("브리지 API 토큰") })
+                Button(
+                    enabled = !mcpBusy && mcpBridgeUrl.isNotBlank() && mcpApiToken.length >= 24,
+                    onClick = {
+                        mcpBusy = true
+                        mcpResult = "허용 도구 목록 조회 중…"
+                        activity.lifecycleScope.launch {
+                            val result = runCatching { mcpBridgeClient.listTools(mcpBridgeUrl, mcpApiToken) }
+                            mcpBusy = false
+                            result.onSuccess { tools ->
+                                mcpTools = tools
+                                if (mcpToolName !in tools.map { it.name }) mcpToolName = tools.firstOrNull()?.name.orEmpty()
+                                mcpResult = "허용된 MCP 도구 ${tools.size}개를 불러왔습니다."
+                            }.onFailure { mcpResult = "MCP 연결 실패: ${it.message}" }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (mcpBusy) "MCP 연결 중…" else "허용된 MCP 도구 조회") }
+                if (mcpTools.isNotEmpty()) {
+                    Text("도구 선택", style = MaterialTheme.typography.labelLarge)
+                    mcpTools.forEach { tool ->
+                        OutlinedButton(onClick = { mcpToolName = tool.name }, modifier = Modifier.fillMaxWidth()) {
+                            Text((if (mcpToolName == tool.name) "✓ " else "") + tool.name + if (tool.requiresApproval) " · 실행 승인 필요" else "")
+                        }
+                        if (tool.name == mcpToolName && tool.description.isNotBlank()) {
+                            Text(tool.description, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    OutlinedTextField(mcpArguments, { mcpArguments = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("도구 인수 JSON") })
+                    val selectedMcpTool = mcpTools.firstOrNull { it.name == mcpToolName }
+                    if (selectedMcpTool?.requiresApproval == true) {
+                        OutlinedTextField(mcpApprovalToken, { mcpApprovalToken = it }, Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation(), label = { Text("별도 실행 승인 토큰") })
+                    }
+                    Button(
+                        enabled = !mcpBusy && selectedMcpTool != null && mcpApiToken.length >= 24 &&
+                            (!selectedMcpTool.requiresApproval || mcpApprovalToken.length >= 24),
+                        onClick = {
+                            val selected = mcpToolName
+                            mcpBusy = true
+                            mcpResult = "도구 실행 중…"
+                            activity.lifecycleScope.launch {
+                                val result = runCatching {
+                                    mcpBridgeClient.callTool(mcpBridgeUrl, mcpApiToken, selected, mcpArguments, mcpApprovalToken)
+                                }
+                                mcpBusy = false
+                                mcpResult = result.fold({ it }, { "도구 실행 실패: ${it.message}" })
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (mcpBusy) "MCP 도구 실행 중…" else "선택한 MCP 도구 실행") }
+                }
+                if (mcpResult.isNotBlank()) Text(mcpResult, style = MaterialTheme.typography.bodySmall)
             }
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("AI 연결 설정") }
