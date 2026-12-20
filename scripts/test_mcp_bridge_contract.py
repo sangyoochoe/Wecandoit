@@ -34,7 +34,7 @@ class McpBridgeContractTests(unittest.TestCase):
 
     def test_android_project_builder_calls_the_host_bridge_explicitly(self):
         self.assertIn("McpBridgeClient.kt", ANDROID_PATCH)
-        self.assertIn("McpBridgeClient().listTools", PROJECT_BUILDER)
+        self.assertIn("mcpBridgeClient.listTools", PROJECT_BUILDER)
         self.assertIn("mcpBridgeClient.callTool", PROJECT_BUILDER)
         self.assertIn("선택한 MCP 도구 실행", PROJECT_BUILDER)
         self.assertIn("WECANDOIT_API_TOKEN", README)
