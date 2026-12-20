@@ -60,8 +60,9 @@ try {
     throw new Error("Appium returned no screenshot.");
   }
   const output = process.env.RUNNER_TEMP || ".";
-  fs.writeFileSync(`${output}/wecandoit-appium-smoke.png`, Buffer.from(screenshot.value, "base64"));
-  fs.writeFileSync(`${output}/wecandoit-appium-hierarchy.xml`, xml);
+  const safeName = packageName.replace(/[^A-Za-z0-9_.-]/g, "_");
+  fs.writeFileSync(`${output}/appium-${safeName}-smoke.png`, Buffer.from(screenshot.value, "base64"));
+  fs.writeFileSync(`${output}/appium-${safeName}-hierarchy.xml`, xml);
   console.log(`APPIUM_SMOKE_OK session=${sessionId} package=${packageName} activity=${activityName} hierarchyBytes=${xml.length}`);
 } finally {
   if (sessionId) {
