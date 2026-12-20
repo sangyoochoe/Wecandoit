@@ -24,7 +24,11 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 
 - Appium is connected to the opt-in `emulator-smoke` GitHub Actions job as a host-side UiAutomator2 WebDriver runner. `scripts/appium_android_smoke.mjs` launches the installed app, retrieves the real accessibility hierarchy and screenshot, and fails the job if the session or evidence is missing. The first integration run built both APKs successfully; its emulator step exposed a shell-line splitting issue in the readiness loop, which has been corrected and is being revalidated.
 - The integration branch now runs the Android workflow on pushes so Kotlin compilation, Rust tests, generated-app fixture builds, and source-contract tests can validate changes. The Appium device run remains opt-in through workflow dispatch or the `[emulator-smoke]` commit marker.
-- OpenHands SDK, MCP Kotlin SDK, and PTY4J remain pinned source dependencies only at this point. No Android app code yet calls their APIs; the next implementation requires a host execution service boundary, MCP transport/tool permission model, and supported desktop/JVM target. Their presence in `vendor/` is not proof of runtime integration.
+- MCP Kotlin SDK 0.16.0 now powers `host/mcp-bridge`, a separate JVM service using Streamable HTTP. The Android project builder has an explicit bridge client to list allowlisted tools and invoke a user-selected tool. Tools are deny-by-default; write tools require a second approval token, and service credentials are not persisted by the Android UI. OpenHands SDK and PTY4J remain source-only pending a sandboxed agent worker and supported host execution target. Their presence in `vendor/` is not proof of runtime integration.
+
+## Host MCP bridge deployment
+
+The Android app talks to `host/mcp-bridge`, not directly to MCP server processes. Build it independently with JDK 17 and Gradle 8.14.3+. Configure `WECANDOIT_API_TOKEN`, `MCP_SERVER_URL`, `MCP_SERVER_TOKEN` (optional), `MCP_ALLOWED_TOOLS` and `MCP_WRITE_TOOLS`; if write tools are enabled, configure a separate `WECANDOIT_APPROVAL_TOKEN`. The allowlist defaults to empty. Put the service behind HTTPS/TLS and keep both tokens out of source control and APK resources. The Android screen holds entered credentials only in transient Compose state and requires the user to press the tool-call button; there is no automatic model-driven tool invocation yet.
 
 ## Integration rules
 
@@ -49,11 +53,11 @@ Clone with `--recurse-submodules`, or run `git submodule update --init --recursi
 - [ ] Map Craft Anything's Rust agent/rebuild runtime and Android platform gaps; keep the Study → Build → Check → Refine event contract.
 - [ ] Evaluate ComposeFlow as a separately built visual editor and define project interchange with Craft Anything.
 - [ ] Evaluate VibeApp in an isolated GPL-3.0 sandbox; compare its build/repair pipeline against the current Android generator.
-- [ ] Define an MCP tool contract and test the Kotlin SDK as a client before exposing any privileged tools.
+- [x] Implement an MCP Kotlin SDK host client adapter, deny-by-default allowlist, separate write-tool approval token, and explicit Android tool-selection UI. Host-service build and CI validation are in progress.
 - [ ] Prototype OpenHands SDK behind a host-side service boundary with workspace isolation and explicit command/file permissions.
 - [ ] Evaluate PTY4J only on supported host OS targets; do not wire it into Android app runtime.
 - [x] Add Appium host-side smoke tests with emulator provisioning, UiAutomator2 driver installation, stable package identification and captured UI evidence.
-- [ ] Implement the MCP Kotlin SDK client adapter and connect approved MCP tools to the Study/Build/Check/Refine coordinator.
+- [ ] Connect approved MCP tool results to the Study/Build/Check/Refine coordinator after host-service validation and a reviewed approval UX.
 - [ ] Prototype the OpenHands SDK behind a host-side service boundary with workspace isolation and explicit command/file permissions; connect Android only through an authenticated remote API.
 - [ ] Integrate PTY4J into a separately built desktop/JVM worker only after a desktop target exists; do not include it in the Android APK.
 - [ ] Evaluate Dyad and bolt.diy as desktop/web workspaces, not as replacements for native Android generation.
