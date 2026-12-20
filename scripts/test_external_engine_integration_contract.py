@@ -16,8 +16,12 @@ class ExternalEngineIntegrationContractTests(unittest.TestCase):
         self.assertIn("appium driver install uiautomator2", WORKFLOW)
         self.assertIn("scripts/appium_android_smoke.mjs", WORKFLOW)
         self.assertIn("for attempt in $(seq 1 60); do curl -fsS", WORKFLOW)
-        self.assertIn("APP_PACKAGE=ai.storyteller.craftanything", WORKFLOW)
-        self.assertIn("APP_PACKAGE=com.wecandoit.fixture", WORKFLOW)
+        self.assertIn('AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"', WORKFLOW)
+        self.assertIn('"$AAPT" dump badging artifacts/debug/app-debug.apk', WORKFLOW)
+        self.assertIn('"$AAPT" dump badging artifacts/generated-fixture/debug/app-debug.apk', WORKFLOW)
+        self.assertIn('test "$APP_PACKAGE" = "ai.storyteller.craftanything"', WORKFLOW)
+        self.assertIn('test "$FIXTURE_PACKAGE" = "com.wecandoit.fixture"', WORKFLOW)
+        self.assertNotIn("cmd package resolve-activity", WORKFLOW)
 
     def test_appium_smoke_creates_session_and_collects_real_device_evidence(self):
         for marker in (
