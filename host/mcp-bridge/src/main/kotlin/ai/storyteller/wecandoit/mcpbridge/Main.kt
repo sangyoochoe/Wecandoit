@@ -12,7 +12,6 @@ import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
-import io.ktor.server.request.header
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -153,7 +152,7 @@ private fun Application.mcpRoutes(config: Config, gateway: McpGateway) {
         }
         route("/v1") {
             get("/tools") {
-                if (!authorized(config)) return@get
+                if (!call.authorized(config)) return@get
                 try {
                     call.respondText(gateway.listTools().toString(), ContentType.Application.Json)
                 } catch (error: Exception) {
@@ -165,7 +164,7 @@ private fun Application.mcpRoutes(config: Config, gateway: McpGateway) {
                 }
             }
             post("/tools/{name}/call") {
-                if (!authorized(config)) return@post
+                if (!call.authorized(config)) return@post
                 val name = call.parameters["name"].orEmpty()
                 try {
                     val args = json.parseToJsonElement(call.receiveText()) as? JsonObject
