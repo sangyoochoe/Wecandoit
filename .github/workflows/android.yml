@@ -359,10 +359,7 @@ jobs:
             echo "Starting Appium host service for real Android UI smoke test..."
             appium --address 127.0.0.1 --port 4723 --base-path /wd/hub --log "$RUNNER_TEMP/appium-server.log" > "$RUNNER_TEMP/appium-server-stdout.log" 2>&1 &
             APPIUM_PID=$!
-            for attempt in $(seq 1 60); do
-              if curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null; then break; fi
-              sleep 2
-            done
+            for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null && break; sleep 2; done
             curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null || { cat "$RUNNER_TEMP/appium-server-stdout.log"; exit 1; }
             APP_COMPONENT="$(adb shell cmd package resolve-activity --brief ai.storyteller.craftanything | tr -d '\r' | tail -n 1)"
             test -n "$APP_COMPONENT"
