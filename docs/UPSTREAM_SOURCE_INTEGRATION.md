@@ -23,7 +23,7 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 ## Implemented connection slice
 
 - Appium is connected to the opt-in `emulator-smoke` GitHub Actions job as a host-side UiAutomator2 WebDriver runner. `scripts/appium_android_smoke.mjs` launches the installed app, retrieves the real accessibility hierarchy and screenshot, and fails the job if the session or evidence is missing. The first integration run built both APKs successfully; its emulator step exposed a shell-line splitting issue in the readiness loop, which has been corrected and is being revalidated.
-- The integration branch now runs the Android workflow on pushes so Kotlin compilation, Rust tests, generated-app fixture builds, and source-contract tests can validate changes. The Appium device run remains opt-in through workflow dispatch or the `[emulator-smoke]` commit marker.
+- The integration branch now runs the Android workflow on pushes so Kotlin compilation, Rust tests, generated-app fixture builds, and source-contract tests can validate changes. The Appium device run remains opt-in through the `[emulator-smoke]` commit marker. The latest ordinary push run passed all executed jobs, but skipped the emulator job; the launcher-intent resolution fix therefore still needs a device-run validation.
 - MCP Kotlin SDK 0.16.0 now powers `host/mcp-bridge`, a separate JVM service using Streamable HTTP. The Android project builder has an explicit bridge client to list allowlisted tools and invoke a user-selected tool. Tools are deny-by-default; write tools require a second approval token, and service credentials are not persisted by the Android UI. OpenHands SDK and PTY4J remain source-only pending a sandboxed agent worker and supported host execution target. Their presence in `vendor/` is not proof of runtime integration.
 
 ## Host MCP bridge deployment
@@ -49,7 +49,7 @@ Clone with `--recurse-submodules`, or run `git submodule update --init --recursi
 
 ## Integration sequence
 
-- [ ] Verify the pinned Craft Anything source against the Android workflow and restore the failing emulator launch/diagnostics test.
+- [ ] Verify the pinned Craft Anything source against the Android workflow and complete a device-run validation of launcher resolution plus per-package Appium screenshot/hierarchy evidence.
 - [ ] Map Craft Anything's Rust agent/rebuild runtime and Android platform gaps; keep the Study → Build → Check → Refine event contract.
 - [ ] Evaluate ComposeFlow as a separately built visual editor and define project interchange with Craft Anything.
 - [ ] Evaluate VibeApp in an isolated GPL-3.0 sandbox; compare its build/repair pipeline against the current Android generator.
