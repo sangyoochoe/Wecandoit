@@ -363,7 +363,7 @@ jobs:
               sleep 2
             done
             curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null || { cat "$RUNNER_TEMP/appium-server-stdout.log"; exit 1; }
-            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief ai.storyteller.craftanything | tr -d '\\r' | tail -n 1)"
+            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief ai.storyteller.craftanything | tr -d '\r' | tail -n 1)"
             test -n "$APP_COMPONENT"
             APP_ACTIVITY="${APP_COMPONENT#*/}"
             APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=ai.storyteller.craftanything APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
