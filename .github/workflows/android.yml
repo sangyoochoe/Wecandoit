@@ -68,6 +68,7 @@ jobs:
           python3 -m unittest scripts/test_ai_auto_review_contract.py
           python3 -m unittest scripts/test_generated_acceptance_contract.py
           python3 -m unittest scripts/test_external_engine_integration_contract.py
+          python3 -m unittest scripts/test_mcp_bridge_contract.py
           node --check scripts/appium_android_smoke.mjs
           python3 -m unittest scripts/test_remote_build_self_healing_contract.py
           python3 scripts/patch_android_rea_bridge.py
