@@ -3,7 +3,6 @@ package ai.storyteller.wecandoit.mcpbridge
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.sse.SSE
-import io.ktor.client.plugins.sse.SSEClientException
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -29,6 +28,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import java.net.URI
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -48,9 +48,15 @@ private data class Config(
             require(apiToken.length >= 24) { "WECANDOIT_API_TOKEN must contain at least 24 characters" }
             val mcpUrl = env["MCP_SERVER_URL"].orEmpty()
             if (mcpUrl.isNotBlank()) {
-                require(mcpUrl.startsWith("https://") || mcpUrl.startsWith("http://127.0.0.1") ||
-                    mcpUrl.startsWith("http://localhost")) {
+                val uri = runCatching { URI(mcpUrl) }.getOrElse {
+                    throw IllegalArgumentException("MCP_SERVER_URL is not a valid URI", it)
+                }
+                val loopback = uri.host in setOf("localhost", "127.0.0.1", "::1")
+                require(uri.scheme == "https" || (uri.scheme == "http" && loopback)) {
                     "MCP_SERVER_URL must use HTTPS (HTTP is allowed only for loopback)"
+                }
+                require(uri.userInfo == null && uri.fragment == null) {
+                    "MCP_SERVER_URL must not contain user-info or a fragment"
                 }
             }
             return Config(
