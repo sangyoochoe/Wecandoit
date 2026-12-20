@@ -384,7 +384,7 @@ jobs:
             APPIUM_PID=$!
             for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null && break; sleep 2; done
             curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null || { cat "$RUNNER_TEMP/appium-server-stdout.log"; exit 1; }
-            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ai.storyteller.craftanything | tr -d '\r' | tail -n 1)"
+            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ai.storyteller.craftanything | tr -d '\r' | tail -n 1)"
             test -n "$APP_COMPONENT"
             APP_ACTIVITY="${APP_COMPONENT#*/}"
             APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=ai.storyteller.craftanything APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
@@ -394,7 +394,7 @@ jobs:
             test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
             adb install --no-streaming -r artifacts/generated-fixture/debug/app-debug.apk
             adb install --no-streaming -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
-            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER com.wecandoit.fixture | tr -d '\r' | tail -n 1)"
+            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.wecandoit.fixture | tr -d '\r' | tail -n 1)"
             test -n "$APP_COMPONENT"
             APP_ACTIVITY="${APP_COMPONENT#*/}"
             APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=com.wecandoit.fixture APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
