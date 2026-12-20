@@ -33,7 +33,7 @@ internal class ToolPolicy(
             require(writes.all { it in allowed }) {
                 "MCP_WRITE_TOOLS must be a subset of MCP_ALLOWED_TOOLS"
             }
-            return ToolPolicy(allowed, writes, env["WE CANDOIT_APPROVAL_TOKEN"].orEmpty())
+            return ToolPolicy(allowed, writes, env["WECANDOIT_APPROVAL_TOKEN"].orEmpty())
         }
     }
 }
