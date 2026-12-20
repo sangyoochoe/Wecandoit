@@ -6,6 +6,9 @@ BUILD = (ROOT / "host/mcp-bridge/build.gradle.kts").read_text(encoding="utf-8")
 MAIN = (ROOT / "host/mcp-bridge/src/main/kotlin/ai/storyteller/wecandoit/mcpbridge/Main.kt").read_text(encoding="utf-8")
 POLICY = (ROOT / "host/mcp-bridge/src/main/kotlin/ai/storyteller/wecandoit/mcpbridge/ToolPolicy.kt").read_text(encoding="utf-8")
 README = (ROOT / "host/mcp-bridge/README.md").read_text(encoding="utf-8")
+ANDROID_CLIENT = (ROOT / "scripts/McpBridgeClient.kt").read_text(encoding="utf-8")
+PROJECT_BUILDER = (ROOT / "scripts/ProjectBuilder.kt").read_text(encoding="utf-8")
+ANDROID_PATCH = (ROOT / "scripts/patch_android_project_builder.py").read_text(encoding="utf-8")
 WORKFLOW = (ROOT / ".github/workflows/android.yml").read_text(encoding="utf-8")
 
 
@@ -28,6 +31,16 @@ class McpBridgeContractTests(unittest.TestCase):
         self.assertIn('WECANDOIT_APPROVAL_TOKEN', POLICY)
         self.assertIn('config.policy.mayInvoke(name, approval)', MAIN)
         self.assertIn('HttpStatusCode.Forbidden', MAIN)
+
+    def test_android_project_builder_calls_the_host_bridge_explicitly(self):
+        self.assertIn("McpBridgeClient.kt", ANDROID_PATCH)
+        self.assertIn("McpBridgeClient().listTools", PROJECT_BUILDER)
+        self.assertIn("mcpBridgeClient.callTool", PROJECT_BUILDER)
+        self.assertIn("선택한 MCP 도구 실행", PROJECT_BUILDER)
+        self.assertIn("WECANDOIT_API_TOKEN", README)
+        self.assertIn('setRequestProperty("Authorization", "Bearer $apiToken")', ANDROID_CLIENT)
+        self.assertIn("WECANDOIT_APPROVAL_TOKEN", README)
+        self.assertNotIn("SharedPreferences", ANDROID_CLIENT)
 
     def test_service_auth_and_transport_security_are_explicit(self):
         self.assertIn('WECANDOIT_API_TOKEN', MAIN)
