@@ -585,7 +585,18 @@ $failedDetails
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(if (mcpBusy) "MCP 도구 실행 중…" else "선택한 MCP 도구 실행") }
                 }
-                if (mcpResult.isNotBlank()) Text(mcpResult, style = MaterialTheme.typography.bodySmall)
+                if (mcpResult.isNotBlank()) {
+                    Text(mcpResult, style = MaterialTheme.typography.bodySmall)
+                    if (mcpResult.trimStart().startsWith("{")) {
+                        OutlinedButton(
+                            onClick = {
+                                referenceNotes = (referenceNotes + "\\n\\n[MCP 도구 결과: $mcpToolName]\\n" + mcpResult).takeLast(12000)
+                                mcpResult = "MCP 결과를 Study 참고자료에 추가했습니다."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("이 결과를 Study 참고자료에 추가") }
+                    }
+                }
             }
         }
         OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) { Text("AI 연결 설정") }
