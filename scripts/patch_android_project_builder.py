@@ -35,6 +35,7 @@ for required in required_imports:
 main.write_text(s, encoding='utf-8')
 
 shutil.copyfile('scripts/ProjectBuilder.kt', root / 'ProjectBuilder.kt')
+shutil.copyfile('scripts/McpBridgeClient.kt', root / 'McpBridgeClient.kt')
 
 # Escape shell variables in the two embedded raw-string scripts for Kotlin.
 builder = root / 'ProjectBuilder.kt'
