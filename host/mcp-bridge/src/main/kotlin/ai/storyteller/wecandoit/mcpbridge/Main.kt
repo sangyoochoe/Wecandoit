@@ -4,11 +4,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.plugins.sse.SSEClientException
-import io.ktor.client.plugins.sse.install
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.netty.Netty
@@ -45,8 +45,8 @@ private data class Config(
 ) {
     companion object {
         fun fromEnvironment(env: Map<String, String>): Config {
-            val apiToken = env["WE CANDOIT_API_TOKEN"].orEmpty()
-            require(apiToken.length >= 24) { "WE CANDOIT_API_TOKEN must contain at least 24 characters" }
+            val apiToken = env["WECANDOIT_API_TOKEN"].orEmpty()
+            require(apiToken.length >= 24) { "WECANDOIT_API_TOKEN must contain at least 24 characters" }
             val mcpUrl = env["MCP_SERVER_URL"].orEmpty()
             if (mcpUrl.isNotBlank()) {
                 require(mcpUrl.startsWith("https://") || mcpUrl.startsWith("http://127.0.0.1") ||
@@ -170,7 +170,7 @@ private fun Application.mcpRoutes(config: Config, gateway: McpGateway) {
                 try {
                     val args = json.parseToJsonElement(call.receiveText()) as? JsonObject
                         ?: throw IllegalArgumentException("Tool arguments must be a JSON object.")
-                    val approval = call.request.header("X-Wecandoit-Approval")
+                    val approval = call.request.headers["X-Wecandoit-Approval"]
                     val result = gateway.callTool(name, args, approval)
                     call.respondText(result.toString(), ContentType.Application.Json)
                 } catch (error: SecurityException) {
@@ -191,11 +191,11 @@ private fun Application.mcpRoutes(config: Config, gateway: McpGateway) {
     }
 }
 
-private suspend fun io.ktor.server.routing.RoutingContext.authorized(config: Config): Boolean {
-    val supplied = call.request.header(HttpHeaders.Authorization).orEmpty()
+private suspend fun ApplicationCall.authorized(config: Config): Boolean {
+    val supplied = request.headers[HttpHeaders.Authorization].orEmpty()
     val expected = "Bearer ${config.apiToken}"
     if (supplied.constantTimeEquals(expected)) return true
-    call.respondText(
+    respondText(
         """{"error":"unauthorized"}""",
         ContentType.Application.Json,
         HttpStatusCode.Unauthorized
