@@ -15,6 +15,7 @@ class ExternalEngineIntegrationContractTests(unittest.TestCase):
         self.assertIn("npm install --global appium@2", WORKFLOW)
         self.assertIn("appium driver install uiautomator2", WORKFLOW)
         self.assertIn("scripts/appium_android_smoke.mjs", WORKFLOW)
+        self.assertIn("for attempt in $(seq 1 60); do curl -fsS", WORKFLOW)
         self.assertIn("APP_PACKAGE=ai.storyteller.craftanything", WORKFLOW)
         self.assertIn("APP_PACKAGE=com.wecandoit.fixture", WORKFLOW)
 
