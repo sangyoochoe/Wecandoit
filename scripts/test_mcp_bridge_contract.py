@@ -37,6 +37,8 @@ class McpBridgeContractTests(unittest.TestCase):
         self.assertIn("mcpBridgeClient.listTools", PROJECT_BUILDER)
         self.assertIn("mcpBridgeClient.callTool", PROJECT_BUILDER)
         self.assertIn("선택한 MCP 도구 실행", PROJECT_BUILDER)
+        self.assertIn("MCP 도구 결과: $mcpToolName", PROJECT_BUILDER)
+        self.assertIn("이 결과를 Study 참고자료에 추가", PROJECT_BUILDER)
         self.assertIn("WECANDOIT_API_TOKEN", README)
         self.assertIn('setRequestProperty("Authorization", "Bearer $apiToken")', ANDROID_CLIENT)
         self.assertIn("WECANDOIT_APPROVAL_TOKEN", README)
