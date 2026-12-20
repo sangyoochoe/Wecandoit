@@ -355,14 +355,6 @@ jobs:
             adb shell settings put global verifier_verify_adb_installs 0
             adb install --no-streaming -r artifacts/debug/app-debug.apk
             adb install --no-streaming -r -t artifacts/androidTest/app-debug-androidTest.apk
-            adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/main-instrumentation-results.txt"
-            grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/main-instrumentation-results.txt" || { echo "::error::Main app instrumentation tests did not report success."; exit 1; }
-            test -s artifacts/generated-fixture/debug/app-debug.apk
-            test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
-            adb install --no-streaming -r artifacts/generated-fixture/debug/app-debug.apk
-            adb install --no-streaming -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
-            grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/generated-acceptance-results.txt" || { echo "::error::Generated app acceptance tests did not report success."; exit 1; }
             echo "Starting Appium host service for real Android UI smoke test..."
             appium --address 127.0.0.1 --port 4723 --base-path /wd/hub --log "$RUNNER_TEMP/appium-server.log" > "$RUNNER_TEMP/appium-server-stdout.log" 2>&1 &
             APPIUM_PID=$!
@@ -376,6 +368,14 @@ jobs:
             APP_ACTIVITY="${APP_COMPONENT#*/}"
             APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=ai.storyteller.craftanything APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
             kill "$APPIUM_PID" || true
+            adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/main-instrumentation-results.txt"
+            grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/main-instrumentation-results.txt" || { echo "::error::Main app instrumentation tests did not report success."; exit 1; }
+            test -s artifacts/generated-fixture/debug/app-debug.apk
+            test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
+            adb install --no-streaming -r artifacts/generated-fixture/debug/app-debug.apk
+            adb install --no-streaming -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
+            grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/generated-acceptance-results.txt" || { echo "::error::Generated app acceptance tests did not report success."; exit 1; }
             adb shell monkey -p ai.storyteller.craftanything 1
             sleep 10
             adb shell pidof ai.storyteller.craftanything
