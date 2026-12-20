@@ -368,13 +368,17 @@ jobs:
             test -n "$APP_COMPONENT"
             APP_ACTIVITY="${APP_COMPONENT#*/}"
             APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=ai.storyteller.craftanything APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
-            kill "$APPIUM_PID" || true
             adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/main-instrumentation-results.txt"
             grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/main-instrumentation-results.txt" || { echo "::error::Main app instrumentation tests did not report success."; exit 1; }
             test -s artifacts/generated-fixture/debug/app-debug.apk
             test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
             adb install --no-streaming -r artifacts/generated-fixture/debug/app-debug.apk
             adb install --no-streaming -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
+            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief com.wecandoit.fixture | tr -d '\r' | tail -n 1)"
+            test -n "$APP_COMPONENT"
+            APP_ACTIVITY="${APP_COMPONENT#*/}"
+            APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=com.wecandoit.fixture APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
+            kill "$APPIUM_PID" || true
             adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
             grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/generated-acceptance-results.txt" || { echo "::error::Generated app acceptance tests did not report success."; exit 1; }
             adb shell monkey -p ai.storyteller.craftanything 1
@@ -391,8 +395,8 @@ jobs:
             ${{ runner.temp }}/wecandoit-emulator-smoke.png
             ${{ runner.temp }}/generated-acceptance-results.txt
             ${{ runner.temp }}/main-instrumentation-results.txt
-            ${{ runner.temp }}/wecandoit-appium-smoke.png
-            ${{ runner.temp }}/wecandoit-appium-hierarchy.xml
+            ${{ runner.temp }}/appium-*-smoke.png
+            ${{ runner.temp }}/appium-*-hierarchy.xml
             ${{ runner.temp }}/appium-server.log
             ${{ runner.temp }}/appium-server-stdout.log
           if-no-files-found: ignore
