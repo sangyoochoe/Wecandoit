@@ -28,7 +28,7 @@ Wecandoit remains a continuation of **Craft Anything**: understand an existing w
 
 ## Host MCP bridge deployment
 
-The Android app talks to `host/mcp-bridge`, not directly to MCP server processes. Build it independently with JDK 17 and Gradle 8.14.3+. Configure `WECANDOIT_API_TOKEN`, `MCP_SERVER_URL`, `MCP_SERVER_TOKEN` (optional), `MCP_ALLOWED_TOOLS` and `MCP_WRITE_TOOLS`; if write tools are enabled, configure a separate `WECANDOIT_APPROVAL_TOKEN`. The allowlist defaults to empty. Put the service behind HTTPS/TLS and keep both tokens out of source control and APK resources. The Android screen holds entered credentials only in transient Compose state and requires the user to press the tool-call button; there is no automatic model-driven tool invocation yet.
+The Android app talks to `host/mcp-bridge`, not directly to MCP server processes. Approved tool output can be explicitly added to the Study reference notes, so the user controls which remote evidence enters the app-generation prompt. Build the bridge independently with JDK 17 and Gradle 8.14.3+. Configure `WECANDOIT_API_TOKEN`, `MCP_SERVER_URL`, `MCP_SERVER_TOKEN` (optional), `MCP_ALLOWED_TOOLS` and `MCP_WRITE_TOOLS`; if write tools are enabled, configure a separate `WECANDOIT_APPROVAL_TOKEN`. The allowlist defaults to empty. Put the service behind HTTPS/TLS and keep both tokens out of source control and APK resources. The Android screen holds entered credentials only in transient Compose state and requires the user to press the tool-call button; tool calls are not yet autonomous or model-driven.
 
 ## Integration rules
 
