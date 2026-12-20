@@ -331,7 +331,7 @@ jobs:
       - name: Install Appium and Android UiAutomator2 driver
         run: |
           npm install --global appium@2
-          appium driver install uiautomator2
+          appium driver install uiautomator2@4
           appium --version
           appium driver list --installed
 
