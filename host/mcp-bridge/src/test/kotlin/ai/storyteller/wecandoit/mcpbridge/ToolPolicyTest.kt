@@ -25,7 +25,7 @@ class ToolPolicyTest {
             mapOf(
                 "MCP_ALLOWED_TOOLS" to "filesystem.read,filesystem.write",
                 "MCP_WRITE_TOOLS" to "filesystem.write",
-                "WE CANDOIT_APPROVAL_TOKEN" to "one-time-approval-secret"
+                "WECANDOIT_APPROVAL_TOKEN" to "one-time-approval-secret"
             )
         )
         assertFalse(policy.mayInvoke("filesystem.write", null))
