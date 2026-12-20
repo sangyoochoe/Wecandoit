@@ -384,20 +384,26 @@ jobs:
             APPIUM_PID=$!
             for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null && break; sleep 2; done
             curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null || { cat "$RUNNER_TEMP/appium-server-stdout.log"; exit 1; }
-            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ai.storyteller.craftanything | tr -d '\r' | tail -n 1)"
-            test -n "$APP_COMPONENT"
-            APP_ACTIVITY="${APP_COMPONENT#*/}"
-            APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=ai.storyteller.craftanything APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
+            AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+            test -x "$AAPT"
+            APP_BADGING="$("$AAPT" dump badging artifacts/debug/app-debug.apk)"
+            APP_PACKAGE="$(printf '%s\n' "$APP_BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            APP_ACTIVITY="$(printf '%s\n' "$APP_BADGING" | sed -n "s/^launchable-activity: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            test "$APP_PACKAGE" = "ai.storyteller.craftanything"
+            test -n "$APP_ACTIVITY"
+            APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE="$APP_PACKAGE" APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
             adb shell am instrument -w ai.storyteller.craftanything.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/main-instrumentation-results.txt"
             grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/main-instrumentation-results.txt" || { echo "::error::Main app instrumentation tests did not report success."; exit 1; }
             test -s artifacts/generated-fixture/debug/app-debug.apk
             test -s artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
             adb install --no-streaming -r artifacts/generated-fixture/debug/app-debug.apk
             adb install --no-streaming -r -t artifacts/generated-fixture/androidTest/debug/app-debug-androidTest.apk
-            APP_COMPONENT="$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p com.wecandoit.fixture | tr -d '\r' | tail -n 1)"
-            test -n "$APP_COMPONENT"
-            APP_ACTIVITY="${APP_COMPONENT#*/}"
-            APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE=com.wecandoit.fixture APP_ACTIVITY="$APP_ACTIVITY" node scripts/appium_android_smoke.mjs
+            FIXTURE_BADGING="$("$AAPT" dump badging artifacts/generated-fixture/debug/app-debug.apk)"
+            FIXTURE_PACKAGE="$(printf '%s\n' "$FIXTURE_BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            FIXTURE_ACTIVITY="$(printf '%s\n' "$FIXTURE_BADGING" | sed -n "s/^launchable-activity: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
+            test "$FIXTURE_PACKAGE" = "com.wecandoit.fixture"
+            test -n "$FIXTURE_ACTIVITY"
+            APPIUM_URL=http://127.0.0.1:4723/wd/hub APP_PACKAGE="$FIXTURE_PACKAGE" APP_ACTIVITY="$FIXTURE_ACTIVITY" node scripts/appium_android_smoke.mjs
             kill "$APPIUM_PID" || true
             adb shell am instrument -w com.wecandoit.fixture.test/androidx.test.runner.AndroidJUnitRunner | tee "$RUNNER_TEMP/generated-acceptance-results.txt"
             grep -qE "^OK \\([0-9]+ tests?\\)" "$RUNNER_TEMP/generated-acceptance-results.txt" || { echo "::error::Generated app acceptance tests did not report success."; exit 1; }
