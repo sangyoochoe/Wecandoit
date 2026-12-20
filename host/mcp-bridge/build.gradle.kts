@@ -17,7 +17,7 @@ dependencies {
     implementation("io.ktor:ktor-server-core:3.6.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
 
-    testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit5"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.14.4")
 }
 
