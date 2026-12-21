@@ -17,7 +17,7 @@ class ExternalEngineIntegrationContractTests(unittest.TestCase):
         self.assertIn("scripts/appium_android_smoke.mjs", WORKFLOW)
         self.assertIn("for attempt in $(seq 1 60); do curl -fsS", WORKFLOW)
         self.assertIn('AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"', WORKFLOW)
-        self.assertIn('Android SDK build-tools aapt executable was not found.', WORKFLOW)
+        self.assertIn('Android SDK build-tools aapt was not found.', WORKFLOW)
         self.assertIn('test -n "$AAPT" && test -f "$AAPT"', WORKFLOW)
         self.assertNotIn('test -x "$AAPT"', WORKFLOW)
         self.assertIn('"$AAPT" dump badging artifacts/debug/app-debug.apk', WORKFLOW)
