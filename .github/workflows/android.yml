@@ -385,7 +385,7 @@ jobs:
             for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null && break; sleep 2; done
             curl -fsS http://127.0.0.1:4723/wd/hub/status >/dev/null || { cat "$RUNNER_TEMP/appium-server-stdout.log"; exit 1; }
             AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
-            test -n "$AAPT" && test -x "$AAPT" || { echo "::error::Android SDK build-tools aapt executable was not found."; find "$ANDROID_HOME" -maxdepth 4 -type f -name aapt -print; exit 1; }
+            test -n "$AAPT" && test -f "$AAPT" || { echo "::error::Android SDK build-tools aapt was not found."; find "$ANDROID_HOME" -maxdepth 4 -type f -name aapt -print; exit 1; }
             APP_BADGING="$("$AAPT" dump badging artifacts/debug/app-debug.apk)"
             APP_PACKAGE="$(printf '%s\n' "$APP_BADGING" | sed -n "s/^package: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
             APP_ACTIVITY="$(printf '%s\n' "$APP_BADGING" | sed -n "s/^launchable-activity: name='\\([^']*\\)'.*/\\1/p" | head -n 1)"
