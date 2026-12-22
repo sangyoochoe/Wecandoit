@@ -18,7 +18,7 @@ if "var reaEndpoint by remember" not in s:
         if (uri != null) reaStatus = "APK 선택됨 · REA 정적 분석 대기"
     }'''
     )
-    anchor = '        Text("② 참고자료에 대한 내 설명", style = MaterialTheme.typography.labelLarge)'
+    anchor = '        Text("② 분석 근거에 대한 추가 설명", style = MaterialTheme.typography.labelLarge)'
     panel = '''        Card(shape = RoundedCornerShape(16.dp)) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("REA Android 역분석 연결", style = MaterialTheme.typography.titleMedium)
             Text("PC에서 REA 브리지를 실행한 뒤 APK를 보내 Manifest·권한·클래스·메서드 근거를 분석합니다. APK를 설치하거나 실행하지 않습니다.", style = MaterialTheme.typography.bodySmall)
