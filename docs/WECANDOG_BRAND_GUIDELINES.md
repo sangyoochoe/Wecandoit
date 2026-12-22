@@ -7,14 +7,17 @@
 - Preserve the supplied bulldog mascot artwork as-is. Do not redraw, reinterpret, add/remove accessories, or alter its silhouette.
 - Preserve the existing black, white, and neon-lime graffiti visual identity.
 
-## Typography
-The supplied graffiti lettering is a brand artwork treatment, not a suitable body/UI typeface. Keep the original lettering in the logo artwork. Use a readable display/body pairing in the application UI:
-- English display headings: Anton (uppercase, short labels only).
-- Korean display headings: Black Han Sans.
-- Body text, forms, buttons, navigation, code, and long labels: Pretendard.
-- Fallbacks: sans-serif.
+## Typography (approved)
+Apply the user's exact font mapping:
+| UI location | Font |
+| --- | --- |
+| Menus and categories | KCC 안창호체 (calligraphy-inspired feel) |
+| Home screen section headings | KCC 안창호체 |
+| Video titles | 페이퍼로지 Bold |
+| Comments and descriptions | 페이퍼로지 |
+| Existing logo | Use the approved bulldog graffiti image unchanged |
 
-Use the display faces sparingly for page titles, section headers, and short promotional labels. Do not use graffiti/display fonts for paragraphs, settings, code, accessibility labels, or dense controls. Keep typography scale and weight consistent across screens.
+Do not substitute Anton, Black Han Sans, or Pretendard for these approved roles. The original logo is an image asset; do not recreate its lettering with a typeface.
 
 ## UI tokens
 - Background: near-black (#080A07)
@@ -31,5 +34,5 @@ Use exactly: "YOU DREAM. AI BUILDS."
 ## Implementation guardrails
 - Do not change app behavior, build configuration, package identity, or existing AI/build/test workflows as part of a visual rebrand.
 - Keep the original mascot image as the source asset; use a crop/contain treatment rather than recreating the character.
-- Verify font licensing and bundle font files locally before shipping; provide system fallbacks.
+- Verify the font files, exact family names, embedding/bundling method, and redistribution licenses before shipping. If the exact fonts cannot be obtained or licensed, report the blocker rather than silently substituting another font.
 - Validate contrast, dynamic font scaling, and small-screen layouts.
