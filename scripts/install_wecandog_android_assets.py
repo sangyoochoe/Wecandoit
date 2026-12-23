@@ -68,17 +68,22 @@ for name, subtitle in [("wecandog_hipdog_sound.svg", "HIPDOG SOUND"), ("wecandog
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300"><text x="450" y="145" text-anchor="middle" font-family="sans-serif" font-weight="900" font-style="italic" font-size="116" fill="#F5F5F2" stroke="#080A07" stroke-width="13" paint-order="stroke">WECANDOG</text><path d="M100 170 Q450 220 800 170" fill="none" stroke="#B7FF00" stroke-width="15" stroke-linecap="round"/><text x="450" y="255" text-anchor="middle" font-family="sans-serif" font-weight="800" font-style="italic" font-size="43" fill="#F5F5F2">{subtitle}</text></svg>'''
     (ASSETS / name).write_text(svg, encoding="utf-8")
 
-# Register launcher icon in manifest while preserving every other application attribute.
+# Register launcher icon without reserializing the manifest. ElementTree can
+# rewrite namespace prefixes and formatting in ways that break Android's merger.
 manifest = APP / "AndroidManifest.xml"
-tree = ET.parse(manifest)
-root = tree.getroot()
-application = root.find("application")
-if application is None:
+manifest_text = manifest.read_text(encoding="utf-8")
+import re
+match = re.search(r"<application\\b[^>]*>", manifest_text)
+if not match:
     raise SystemExit("Manifest has no <application>; cannot safely set launcher icon.")
-application.set(ANDROID + "icon", "@mipmap/ic_launcher")
-application.set(ANDROID + "roundIcon", "@mipmap/ic_launcher")
-ET.indent(tree, space="    ")
-tree.write(manifest, encoding="utf-8", xml_declaration=True)
+tag = match.group(0)
+for attr, value in (("icon", "@mipmap/ic_launcher"), ("roundIcon", "@mipmap/ic_launcher")):
+    pattern = rf'\\s+android:{attr}\\s*=\\s*["\\'][^"\\']*["\\']'
+    if re.search(pattern, tag):
+        tag = re.sub(pattern, f' android:{attr}="{value}"', tag)
+    else:
+        tag = tag[:-1] + f' android:{attr}="{value}">'
+manifest.write_text(manifest_text[:match.start()] + tag + manifest_text[match.end():], encoding="utf-8")
 
 print(f"Installed {len(vectors)} native WECANDOG vector icons, launcher resources, and SVG brand assets.")
 print("Existing screens and feature code were left unchanged.")
