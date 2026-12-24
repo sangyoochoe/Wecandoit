@@ -78,7 +78,7 @@ if not match:
     raise SystemExit("Manifest has no <application>; cannot safely set launcher icon.")
 tag = match.group(0)
 for attr, value in (("icon", "@mipmap/ic_launcher"), ("roundIcon", "@mipmap/ic_launcher")):
-    pattern = rf'\\s+android:{attr}\\s*=\\s*["\\'][^"\\']*["\\']'
+    pattern = r'\\s+android:' + attr + r'\\s*=\\s*"[^"]*"'
     if re.search(pattern, tag):
         tag = re.sub(pattern, f' android:{attr}="{value}"', tag)
     else:
