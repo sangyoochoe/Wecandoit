@@ -46,6 +46,8 @@ jobs:
           python3 -m py_compile scripts/install_wecandog_android_assets.py
           python3 -m py_compile scripts/apply_wecandog_branding.py
           python3 scripts/patch_android_beginner_ui.py
+          python3 scripts/patch_android_wecandog_visual_ui.py
+          python3 -m py_compile scripts/patch_android_wecandog_visual_ui.py
           python3 scripts/patch_android_project_builder.py
           python3 scripts/patch_android_wecandog_loading.py
           python3 -m py_compile scripts/patch_android_wecandog_loading.py
