@@ -1,0 +1,66 @@
+name: Keep Latest 5 Successful Build Artifacts
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_run:
+    workflows:
+      - "Android APK"
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: artifact-retention
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep artifacts from the latest 5 successful workflow runs
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const artifacts = await github.paginate(
+              github.rest.actions.listArtifactsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+            const runs = await github.paginate(
+              github.rest.actions.listWorkflowRunsForRepo,
+              { owner, repo, per_page: 100 }
+            );
+
+            const runById = new Map(runs.map(run => [run.id, run]));
+            const successfulRuns = [...new Map(
+              artifacts
+                .map(a => a.workflow_run?.id)
+                .filter(Boolean)
+                .map(id => [id, runById.get(id)])
+                .filter(([, run]) => run && run.conclusion === "success")
+            ).values()].sort((a, b) =>
+              new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+
+            const keepRunIds = new Set(successfulRuns.slice(0, 5).map(run => run.id));
+            const remove = artifacts.filter(a => !keepRunIds.has(a.workflow_run?.id));
+
+            core.info(`Found ${artifacts.length} artifacts across ${runs.length} recent workflow runs.`);
+            core.info(`Keeping artifacts from ${keepRunIds.size} successful runs; deleting ${remove.length} artifacts.`);
+
+            for (const artifact of remove) {
+              core.info(`DELETE ${artifact.name} | run ${artifact.workflow_run?.id ?? "unknown"} | ${artifact.size_in_bytes} bytes`);
+              await github.rest.actions.deleteArtifact({
+                owner,
+                repo,
+                artifact_id: artifact.id
+              });
+            }
+            for (const run of successfulRuns.slice(0, 5)) {
+              core.info(`KEEP run ${run.id} | ${run.name} | ${run.created_at}`);
+            }
+            core.info("Artifact retention cleanup completed.");
