@@ -35,7 +35,10 @@ for old, new in replacements.items():
         raise SystemExit(f"WECANDOG UI anchor missing: {old}")
     text = text.replace(old, new, 1)
 
-# Make the bottom navigation read as a deliberate dark dock rather than a default surface.\ntext = text.replace("containerColor = Color(0xFF101014)", "containerColor = Color(0xFF080A07)", 1)\n\nold = '''                                Text("WECANDOG / STUDIO", style = MaterialTheme.typography.labelSmall, color = CraftAccent)
+# Make the bottom navigation read as a deliberate dark dock rather than a default surface.
+text = text.replace("containerColor = Color(0xFF101014)", "containerColor = Color(0xFF080A07)", 1)
+
+old = '''                                Text("WECANDOG / STUDIO", style = MaterialTheme.typography.labelSmall, color = CraftAccent)
                                 Text("무엇을 분석할까요?", style = MaterialTheme.typography.headlineSmall)'''
 new = '''                                Text("WECANDOG / STUDIO", style = MaterialTheme.typography.labelSmall, color = CraftAccent)
                                 Text("YOU DREAM. AI BUILDS.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
