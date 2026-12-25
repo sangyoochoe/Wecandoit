@@ -47,6 +47,8 @@ jobs:
           python3 -m py_compile scripts/apply_wecandog_branding.py
           python3 scripts/patch_android_beginner_ui.py
           python3 scripts/patch_android_project_builder.py
+          python3 scripts/patch_android_wecandog_loading.py
+          python3 -m py_compile scripts/patch_android_wecandog_loading.py
           python3 scripts/patch_android_rea_bridge.py
           python3 -m py_compile scripts/patch_android_rea_bridge.py
           node --check rea-android-bridge/server.mjs
