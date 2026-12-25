@@ -68,6 +68,7 @@ helper = """
 private fun WecandogBuildAnimation(activity: MainActivity, assetPath: String) {
     AndroidView(
         factory = { context -> WecandogGifView(context, activity, assetPath) },
+        update = { view -> view.setAssetPath(assetPath) },
         modifier = Modifier.fillMaxWidth().height(184.dp)
     )
 }
@@ -78,10 +79,23 @@ private class WecandogGifView(
     activity: MainActivity,
     assetPath: String
 ) : View(context) {
-    private val movie: Movie? = runCatching {
-        activity.assets.open(assetPath).use { Movie.decodeStream(it) }
-    }.getOrNull()
-    private val startedAt = android.os.SystemClock.uptimeMillis()
+    private var currentAssetPath: String = ""
+    private var movie: Movie? = null
+    private var startedAt = android.os.SystemClock.uptimeMillis()
+
+    init {
+        setAssetPath(assetPath)
+    }
+
+    fun setAssetPath(path: String) {
+        if (path == currentAssetPath) return
+        currentAssetPath = path
+        movie = runCatching {
+            activity.assets.open(path).use { Movie.decodeStream(it) }
+        }.getOrNull()
+        startedAt = android.os.SystemClock.uptimeMillis()
+        invalidate()
+    }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
