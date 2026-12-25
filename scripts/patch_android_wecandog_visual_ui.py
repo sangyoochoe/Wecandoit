@@ -20,19 +20,22 @@ replacements = {
     "onSurfaceVariant = Color(0xFFB5B9CA)": "onSurfaceVariant = Color(0xFFA6AAA0)",
     "outline = Color(0xFF41485B)": "outline = Color(0xFF3A4235)",
     "containerColor = Color(0xFF101014)": "containerColor = Color(0xFF080A07)",
+    "error = Color(0xFFFF7D8B)": "error = Color(0xFFFF6B6B)",
     'Text("CRAFT", style = MaterialTheme.typography.labelMedium,': 'Text("WECANDOG", style = MaterialTheme.typography.labelMedium,',
     'Text("ANYTHING", style = MaterialTheme.typography.titleMedium)': 'Text("STUDIO", style = MaterialTheme.typography.titleMedium)',
     'Text("ANDROID", Modifier.padding(horizontal = 8.dp, vertical = 3.dp),': 'Text("BETA", Modifier.padding(horizontal = 8.dp, vertical = 3.dp),',
     '"모바일 바이너리 분석 워크스페이스"': '"YOU DREAM. AI BUILDS."',
     '"작업 공간 / 01"': '"WECANDOG / STUDIO"',
     '"분석 / 개요"': '"WORKSPACE / OVERVIEW"',
+    '"상세 도구"': '"TOOLBOX / DETAIL"',
+    '"AI 분석"': '"AI / ASSISTANT"',
 }
 for old, new in replacements.items():
     if old not in text:
         raise SystemExit(f"WECANDOG UI anchor missing: {old}")
     text = text.replace(old, new, 1)
 
-old = '''                                Text("WECANDOG / STUDIO", style = MaterialTheme.typography.labelSmall, color = CraftAccent)
+# Make the bottom navigation read as a deliberate dark dock rather than a default surface.\ntext = text.replace("containerColor = Color(0xFF101014)", "containerColor = Color(0xFF080A07)", 1)\n\nold = '''                                Text("WECANDOG / STUDIO", style = MaterialTheme.typography.labelSmall, color = CraftAccent)
                                 Text("무엇을 분석할까요?", style = MaterialTheme.typography.headlineSmall)'''
 new = '''                                Text("WECANDOG / STUDIO", style = MaterialTheme.typography.labelSmall, color = CraftAccent)
                                 Text("YOU DREAM. AI BUILDS.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
