@@ -6,7 +6,7 @@ s = p.read_text(encoding="utf-8")
 anchor = '    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {\n'
 if anchor not in s:
     raise SystemExit("ProjectBuilderScreen root Column not found")
-hero = r'''    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+hero = r'''    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
@@ -59,15 +59,8 @@ hero = r'''    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertica
                 cursorColor = androidx.compose.ui.graphics.Color(0xFFB7FF00)
             )
         )
-        Button(
-            onClick = {
-                if (settings.model.isBlank()) onSettings()
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFFB7FF00),
-                contentColor = androidx.compose.ui.graphics.Color(0xFF080A07))
-        ) { Text("AI 앱 만들기", style = MaterialTheme.typography.titleMedium) }
+        Text("요청을 입력한 뒤 아래의 AI 앱 만들기 실행 버튼을 누르세요.",
+            color = androidx.compose.ui.graphics.Color(0xFFA6AAA0), style = MaterialTheme.typography.bodySmall)
         Text("제작 옵션과 고급 도구", color = androidx.compose.ui.graphics.Color(0xFFB7FF00),
             style = MaterialTheme.typography.labelLarge)
 '''
