@@ -65,9 +65,9 @@ text = text.replace(
 helper = """
 
 @Composable
-private fun WecandogBuildAnimation(activity: MainActivity, assetPath: String) {
+private fun WecandogBuildAnimation(assetPath: String) {
     AndroidView(
-        factory = { context -> WecandogGifView(context, activity, assetPath) },
+        factory = { context -> WecandogGifView(context, assetPath) },
         update = { view -> view.setAssetPath(assetPath) },
         modifier = Modifier.fillMaxWidth().height(184.dp)
     )
@@ -76,7 +76,7 @@ private fun WecandogBuildAnimation(activity: MainActivity, assetPath: String) {
 /** Draws one of the state-specific WECANDOG GIFs from app/src/main/assets. */
 private class WecandogGifView(
     context: Context,
-    activity: MainActivity,
+
     assetPath: String
 ) : View(context) {
     private var currentAssetPath: String = ""
