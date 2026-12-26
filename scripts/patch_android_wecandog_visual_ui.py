@@ -11,6 +11,17 @@ if not source.is_file():
     raise SystemExit(f"MainActivity.kt not found: {source}")
 text = source.read_text(encoding="utf-8")
 
+# Enforce the agreed 60 MiB analysis cap in both the byte-level guard and user-facing errors.
+old_limit = "private const val MAX_FILE_BYTES = 64 * 1024 * 1024"
+new_limit = "private const val MAX_FILE_BYTES = 60 * 1024 * 1024"
+if old_limit not in text:
+    if new_limit not in text:
+        raise SystemExit("Analysis size-limit constant not found; refusing to claim a 60 MiB cap.")
+else:
+    text = text.replace(old_limit, new_limit, 1)
+
+text = text.replace("64 MiB 이하만 분석할 수 있습니다.", "60 MiB 이하만 분석할 수 있습니다.")
+
 replacements = {
     "private val CraftBackground = Color(0xFF121316)": "private val CraftBackground = Color(0xFF080A07)",
     "private val CraftSurface = Color(0xFF1B1C1F)": "private val CraftSurface = Color(0xFF151914)",
