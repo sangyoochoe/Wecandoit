@@ -37,8 +37,20 @@ jobs:
           test -f CraftAnything-Android-Phase10.zip || { echo "::error::CraftAnything-Android-Phase10.zip not found in repository root."; exit 1; }
           unzip -q CraftAnything-Android-Phase10.zip -d .
           test -f craft-anything-android/app/build.gradle.kts
+          echo '--- Android manifest application tag ---'
+          grep -n '<application' craft-anything-android/app/src/main/AndroidManifest.xml || true
+          echo '--- MainActivity source for safe Compose integration ---'
+          find craft-anything-android/app/src/main -name 'MainActivity.kt' -print -exec sed -n '1,280p' {} \;
+          python3 scripts/apply_wecandog_branding.py
+          python3 scripts/install_wecandog_android_assets.py
+          python3 -m py_compile scripts/install_wecandog_android_assets.py
+          python3 -m py_compile scripts/apply_wecandog_branding.py
           python3 scripts/patch_android_beginner_ui.py
+          python3 scripts/patch_android_wecandog_visual_ui.py
+          python3 -m py_compile scripts/patch_android_wecandog_visual_ui.py
           python3 scripts/patch_android_project_builder.py
+          python3 scripts/patch_android_wecandog_loading.py
+          python3 -m py_compile scripts/patch_android_wecandog_loading.py
           python3 scripts/patch_android_rea_bridge.py
           python3 -m py_compile scripts/patch_android_rea_bridge.py
           node --check rea-android-bridge/server.mjs
