@@ -49,7 +49,7 @@ hook = """        val wecandogAnimationAsset = when {
             else -> null
         }
         if (wecandogAnimationAsset != null) {
-            WecandogBuildAnimation(activity, wecandogAnimationAsset)
+            WecandogBuildAnimation(wecandogAnimationAsset)
         }
 """
 if "val wecandogAnimationAsset = when" not in text:
@@ -91,7 +91,7 @@ private class WecandogGifView(
         if (path == currentAssetPath) return
         currentAssetPath = path
         movie = runCatching {
-            activity.assets.open(path).use { Movie.decodeStream(it) }
+            context.assets.open(path).use { Movie.decodeStream(it) }
         }.getOrNull()
         startedAt = android.os.SystemClock.uptimeMillis()
         invalidate()
