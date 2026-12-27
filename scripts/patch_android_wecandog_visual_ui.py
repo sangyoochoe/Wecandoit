@@ -65,6 +65,58 @@ if old in text:
 else:
     print("Optional home hero insertion point absent; keeping original layout.")
 
+
+# Simplify the primary workflow without removing any capabilities:
+# keep the bottom navigation as the single navigation surface, and remove
+# redundant mode toggles and duplicate home-screen shortcuts.
+toolbar_modes = """                    actions = {
+                        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            TextButton(onClick = {
+                                advancedMode = false
+                                if (activeTab == MobileTab.TOOLS) activeTab = MobileTab.ANALYZE
+                            }) {
+                                Text("간편", color = if (!advancedMode) CraftAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                            TextButton(onClick = { advancedMode = true }) {
+                                Text("전문가", color = if (advancedMode) CraftAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
+"""
+if toolbar_modes in text:
+    text = text.replace(toolbar_modes, "", 1)
+else:
+    print("Optional toolbar mode controls not found; leaving them unchanged.")
+
+# The Analyze tab remains focused on file selection and its result.
+# Detailed tools and AI remain accessible through their own bottom-nav tabs.
+for card_start, card_end in [
+    ('                    item {\n                        OutlinedCard(onClick = { activeTab = MobileTab.TOOLS }',
+     '\n                    item {\n                        OutlinedCard(onClick = { activeTab = MobileTab.AI }'),
+    ('                    item {\n                        OutlinedCard(onClick = { activeTab = MobileTab.AI }',
+     '\n                }\n\n                MobileTab.CREATE'),
+]:
+    start = text.find(card_start)
+    end = text.find(card_end, start + len(card_start)) if start >= 0 else -1
+    if start >= 0 and end >= 0:
+        text = text[:start] + text[end:]
+    else:
+        print("Optional duplicate home shortcut card not found; leaving it unchanged.")
+
+# Short, task-oriented labels and copy; no behavior or routes are changed.
+copy = {
+    '"WECANDOG / STUDIO"': '"ANALYZE"',
+    '"무엇을 분석할까요?"': '"파일 분석"',
+    '"APK · DEX · ZIP · ELF · PE"': '"APK · DEX · ZIP · ELF · PE 지원"',
+    '"파일은 기기에서 읽어 Rust 파서로 분석합니다. 선택한 파일 자체를 실행하지 않습니다."': '"파일은 기기에서 분석하며 실행하지 않습니다."',
+    '"분석 / 개요"': '"분석 결과"',
+    '"작업 공간 / 01"': '"ANALYZE"',
+}
+for old, new in copy.items():
+    text = text.replace(old, new, 1)
+
 source.write_text(text, encoding="utf-8")
 print(f"WECANDOG visual identity applied; {len(applied)} anchors changed, {len(skipped)} optional anchors skipped.")
 if skipped:
