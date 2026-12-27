@@ -99,7 +99,7 @@ private fun WecandogProgressStep(label: String, complete: Boolean, detail: Strin
 }
 '''
 if "private fun WecandogProgressStep(" not in s:
-    s += "\\n" + progress
+    s += "\n" + progress
 # Add the foundation scroll imports required by the reference layout.
 if "import androidx.compose.foundation.verticalScroll" not in s:
     s = s.replace("package ai.storyteller.craftanything\n", "package ai.storyteller.craftanything\nimport androidx.compose.foundation.verticalScroll\nimport androidx.compose.foundation.rememberScrollState\n", 1)
