@@ -49,6 +49,24 @@ jobs:
           python3 scripts/patch_android_wecandog_visual_ui.py
           python3 -m py_compile scripts/patch_android_wecandog_visual_ui.py
           python3 scripts/patch_android_project_builder.py
+          python3 -m pip install --quiet pillow
+          mkdir -p craft-anything-android/app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          src = Path("WECANDOG_01_LOADING.gif")
+          dst = Path("craft-anything-android/app/src/main/res/drawable-nodpi/wecandog_mascot_home.png")
+          if not src.exists():
+              raise SystemExit("WECANDOG loading mascot GIF missing")
+          with Image.open(src) as im:
+              im.seek(0)
+              frame = im.convert("RGBA")
+              frame.thumbnail((900, 900))
+              frame.save(dst, format="PNG", optimize=True)
+          print(f"Prepared WECANDOG mascot hero: {dst}")
+          PY
+          python3 scripts/patch_android_reference_home.py
+          python3 -m py_compile scripts/patch_android_reference_home.py
           python3 scripts/patch_android_wecandog_loading.py
           python3 -m py_compile scripts/patch_android_wecandog_loading.py
           python3 scripts/patch_android_rea_bridge.py
