@@ -51,7 +51,7 @@ home = """MobileTab.ANALYZE -> LazyColumn(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf("유튜브 앱", "쇼핑몰 앱", "투두 앱").forEach { idea ->
                                     Surface(shape = RoundedCornerShape(50), color = CraftSurfaceVariant,
-                                        modifier = Modifier.clickable { homePrompt = "$idea을 만들어 줘." }) {
+                                        modifier = Modifier.clickable { homePrompt = "${idea}을 만들어 줘." }) {
                                         Text(idea, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
                                             style = MaterialTheme.typography.labelMedium)
                                     }
