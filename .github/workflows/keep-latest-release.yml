@@ -1,0 +1,47 @@
+name: Keep only latest release
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_delete:
+        description: Delete all older releases and keep the newest one
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          CONFIRM_DELETE: ${{ inputs.confirm_delete }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRM_DELETE" != "true" ]]; then
+            echo "Deletion not confirmed; no releases were changed."
+            exit 1
+          fi
+
+          gh api --paginate "repos/$REPOSITORY/releases?per_page=100" \
+            --jq '.[] | [.id, .created_at, (.name // .tag_name)] | @tsv' \
+            | sort -k2,2r > /tmp/releases.tsv
+
+          count=$(wc -l < /tmp/releases.tsv | tr -d ' ')
+          echo "Found $count releases."
+          line=0
+          while IFS=$'\t' read -r release_id created_at release_name; do
+            line=$((line + 1))
+            if (( line == 1 )); then
+              echo "Keeping newest release: $release_name ($release_id)"
+            else
+              echo "Deleting older release: $release_name ($release_id)"
+              gh api --method DELETE "repos/$REPOSITORY/releases/$release_id"
+            fi
+          done < /tmp/releases.tsv
