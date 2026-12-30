@@ -89,3 +89,42 @@ s = re.sub(r'ANALYZE\("홈",\s*"[^"]*"\),\s*CREATE\("내 프로젝트",\s*"[^"]*
 
 p.write_text(s, encoding="utf-8")
 print("WECANDOG reference home applied.")
+
+
+# Build launcher artwork from the supplied WECANDOG bulldog animation (not a text-only placeholder).
+from PIL import Image, ImageDraw, ImageOps
+import os
+
+gif = Path("WECANDOG_01_LOADING.gif")
+if not gif.is_file():
+    raise SystemExit("WECANDOG mascot animation missing; cannot generate launcher icon")
+with Image.open(gif) as source:
+    source.seek(0)
+    mascot = source.convert("RGBA")
+alpha = mascot.getchannel("A")
+rgb = mascot.convert("RGB")
+# Tight crop around the original mascot/laptop artwork, preserving its supplied pixels.
+mask = rgb.convert("L").point(lambda value: 255 if value > 24 else 0)
+bbox = mask.getbbox()
+if not bbox:
+    raise SystemExit("Could not locate mascot artwork in launcher source")
+mascot = mascot.crop(bbox)
+canvas_size = 1024
+canvas = Image.new("RGBA", (canvas_size, canvas_size), (8, 10, 7, 255))
+draw = ImageDraw.Draw(canvas)
+draw.rounded_rectangle((28, 28, 996, 996), radius=220, outline=(183, 255, 0, 255), width=22)
+mascot.thumbnail((830, 830), Image.Resampling.LANCZOS)
+canvas.alpha_composite(mascot, ((canvas_size - mascot.width) // 2, (canvas_size - mascot.height) // 2))
+res = Path("craft-anything-android/app/src/main/res")
+(res / "drawable-nodpi").mkdir(parents=True, exist_ok=True)
+canvas.save(res / "drawable-nodpi/wecandog_launcher_art.png", optimize=True)
+(res / "drawable").mkdir(parents=True, exist_ok=True)
+(res / "drawable/ic_wecandog_launcher_foreground.xml").write_text(
+    '<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/wecandog_launcher_art" android:gravity="center" />',
+    encoding="utf-8")
+# Supply legacy launcher bitmaps as well as the Android 8+ adaptive icon.
+for density, size in (("mdpi",48),("hdpi",72),("xhdpi",96),("xxhdpi",144),("xxxhdpi",192)):
+    folder = res / ("mipmap-" + density)
+    folder.mkdir(parents=True, exist_ok=True)
+    canvas.resize((size,size), Image.Resampling.LANCZOS).convert("RGB").save(folder / "ic_launcher.png", optimize=True)
+    canvas.resize((size,size), Image.Resampling.LANCZOS).convert("RGB").save(folder / "ic_launcher_round.png", optimize=True)
