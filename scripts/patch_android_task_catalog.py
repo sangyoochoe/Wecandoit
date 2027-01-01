@@ -17,7 +17,7 @@ if state_anchor in s and "selectedTaskId" not in s:
 elif "selectedTaskId" not in s:
     raise SystemExit("Task selector state anchor missing")
 
-ui_anchor = '        OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("새로 만들 기능·디자인 요구사항") })'
+ui_anchor = '        OutlinedTextField(request, { request = it }, Modifier.fillMaxWidth(), minLines = 3, label = { Text("예: 비슷한 앱 만들기, 다크 모드 추가, 로그인 개선, 디자인 현대화") })'
 ui_new = '''        Text("추천 작업 Task", style = MaterialTheme.typography.titleMedium)
         Text("공통 AI 작업 흐름에서 실행할 작업 유형을 선택하세요.", style = MaterialTheme.typography.bodySmall)
         CraftTaskCatalog.tasks.forEach { task ->
