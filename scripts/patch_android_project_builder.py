@@ -90,6 +90,20 @@ for old, new in replacements.items():
         raise SystemExit("ProjectBuilder integration anchor missing: " + old)
     builder_source = builder_source.replace(old, new, 1)
 
+# Accept the create-first home prompt and keep the settings callback optional.
+old_signature = 'internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, referenceName: String, referenceEvidence: String, onSettings: () -> Unit) {'
+new_signature = 'internal fun ProjectBuilderScreen(activity: MainActivity, settings: AiSettings, referenceName: String, referenceEvidence: String, initialPrompt: String = "", onSettings: () -> Unit = {}) {'
+if old_signature in builder_source:
+    builder_source = builder_source.replace(old_signature, new_signature, 1)
+elif new_signature not in builder_source:
+    raise SystemExit("ProjectBuilderScreen signature anchor missing")
+old_request = 'var request by remember { mutableStateOf("참고 게임의 진행 방식은 참고하되 캐릭터와 배경은 새롭게 만들고 모바일 세로 화면에 맞춰 주세요.") }'
+new_request = 'var request by remember { mutableStateOf(initialPrompt.ifBlank { "참고 게임의 진행 방식은 참고하되 캐릭터와 배경은 새롭게 만들고 모바일 세로 화면에 맞춰 주세요." }) }'
+if old_request in builder_source:
+    builder_source = builder_source.replace(old_request, new_request, 1)
+elif new_request not in builder_source:
+    raise SystemExit("ProjectBuilder request-state anchor missing")
+
 builder.write_text(builder_source, encoding='utf-8')
 shutil.copyfile('scripts/CraftWorkflow.kt', root / 'CraftWorkflow.kt')
 shutil.copyfile('scripts/CraftAgentOrchestrator.kt', root / 'CraftAgentOrchestrator.kt')
