@@ -13,7 +13,7 @@ s = builder.read_text(encoding="utf-8")
 
 # Insert state immediately after the existing request state, regardless of its default text.
 if "selectedTaskId" not in s:
-    request_state = re.search(r'(?m)^(\\s*var request by remember \\{ mutableStateOf\\([^\\n]*\\) \\})\\s*$', s)
+    request_state = re.search(r'(?m)^(\s*var request by remember \{ mutableStateOf\([^\n]*\) \})\s*$', s)
     if not request_state:
         raise SystemExit("Task selector state anchor missing: request state not found")
     insertion = request_state.group(1) + '\n    var selectedTaskId by remember { mutableStateOf("clean_room_rebuild") }'
@@ -22,7 +22,7 @@ if "selectedTaskId" not in s:
 # Add task cards before the editable request field. Match the actual field by its state variable,
 # not by Korean placeholder text that can change independently.
 if "추천 작업 Task" not in s:
-    request_field = re.search(r'(?m)^(\\s*)OutlinedTextField\\(request,', s)
+    request_field = re.search(r'(?m)^(\s*)OutlinedTextField\(request,', s)
     if not request_field:
         raise SystemExit("Task selector UI anchor missing: request text field not found")
     indent = request_field.group(1)
