@@ -76,7 +76,7 @@ s = s[:m.start()] + home.rstrip() + s[m.end():]
 
 # Ensure the create-first home prompt reaches the existing builder. Preserve its
 # settings callback when present, and fail rather than silently dropping the prompt.
-pattern = r"ProjectBuilderScreen\\(activity,\\s*aiSettings,\\s*fileLabel,\\s*analysisContext(?P<tail>,\\s*onSettings\\s*=\\s*\\{[^}]*\\})?\\)"
+pattern = r"ProjectBuilderScreen\(activity,\s*aiSettings,\s*fileLabel,\s*analysisContext(?P<tail>,\s*onSettings\s*=\s*\{[^}]*\})?\)"
 s, prompt_calls = re.subn(
     pattern,
     lambda match: "ProjectBuilderScreen(activity, aiSettings, fileLabel, analysisContext, initialPrompt = homePrompt" + (match.group("tail") or "") + ")",
