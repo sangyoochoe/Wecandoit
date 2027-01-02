@@ -80,6 +80,8 @@ jobs:
           python3 -m py_compile scripts/patch_android_local_task_model.py
           python3 scripts/patch_android_task_catalog.py
           python3 -m py_compile scripts/patch_android_task_catalog.py
+          python3 scripts/patch_android_mobile_dev_studio.py
+          python3 -m py_compile scripts/patch_android_mobile_dev_studio.py
           python3 scripts/patch_android_recommend_ai.py
           python3 -m py_compile scripts/patch_android_recommend_ai.py
           echo 'Local MediaPipe task adapter patch validated.'
