@@ -31,7 +31,10 @@ internal fun MobileDevStudioScreen(
 
     fun refresh() {
         root.mkdirs()
-        entries = root.walkTopDown().filter { it.isFile }.take(250).toList()
+        val rootPath = root.canonicalPath + File.separator
+        entries = root.walkTopDown()
+            .filter { file -> file.isFile && runCatching { file.canonicalPath.startsWith(rootPath) }.getOrDefault(false) }
+            .take(250).toList()
         if (selected != null) {
             val current = entries.firstOrNull { it == selected }
             if (current == null) { selected = null; editorText = "" }
@@ -44,7 +47,7 @@ internal fun MobileDevStudioScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("모바일 개발실", style = MaterialTheme.typography.headlineSmall)
-        Text("AndroidIDE 스타일 파일 편집기 + Termux 스타일 터미널", style = MaterialTheme.typography.bodyMedium)
+        Text("프로젝트 파일 편집기 + 앱 샌드박스 터미널", style = MaterialTheme.typography.bodyMedium)
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("프로젝트 파일", style = MaterialTheme.typography.titleMedium)
@@ -59,7 +62,13 @@ internal fun MobileDevStudioScreen(
                     TextButton(
                         onClick = {
                             selected = file
-                            editorText = runCatching { file.readText().take(512 * 1024) }.getOrDefault("텍스트 파일을 열 수 없습니다.")
+                            editorText = runCatching {
+                                require(file.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "프로젝트 폴더 밖의 파일은 열 수 없습니다." }
+                                require(file.length() <= 512 * 1024) { "512KiB 이하의 텍스트 파일만 편집할 수 있습니다." }
+                                val content = file.readText()
+                                require(!content.contains('\u0000')) { "바이너리 파일은 편집할 수 없습니다." }
+                                content
+                            }.getOrElse { "파일을 열 수 없습니다: ${it.message}" }
                             status = "열림: $relative"
                         },
                         modifier = Modifier.fillMaxWidth()
