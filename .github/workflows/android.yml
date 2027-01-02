@@ -99,16 +99,6 @@ jobs:
                   if updated != original:
                       p.write_text(updated)
           PY
-      - name: Package extracted Android source for implementation review
-        run: |
-          tar -czf /tmp/craft-anything-android-source.tar.gz craft-anything-android
-      - name: Upload extracted Android source
-        uses: actions/upload-artifact@v4
-        with:
-          name: craft-anything-android-source
-          path: /tmp/craft-anything-android-source.tar.gz
-          retention-days: 3
-
       - name: Inspect Android source layout for local model integration
         run: |
           echo '--- source files ---'
@@ -173,11 +163,13 @@ jobs:
         working-directory: upstream/apps/craft-anything-android
         run: ./gradlew --no-daemon :app:compileDebugKotlin
 
-      - name: Build debug APK
+      - name: Build debug APK (manual release only)
+        if: github.event_name == 'workflow_dispatch'
         working-directory: upstream/apps/craft-anything-android
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Upload debug APK
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: craft-anything-android-debug
