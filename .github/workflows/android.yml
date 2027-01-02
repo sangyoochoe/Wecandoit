@@ -211,16 +211,3 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-      - name: Build release APK
-        if: github.event_name == 'workflow_dispatch'
-        working-directory: upstream/apps/craft-anything-android
-        run: ./gradlew --no-daemon assembleRelease
-
-      - name: Upload release APK
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: craft-anything-android-release
-          path: upstream/apps/craft-anything-android/app/build/outputs/apk/release/*.apk
-          if-no-files-found: warn
-          retention-days: 1
