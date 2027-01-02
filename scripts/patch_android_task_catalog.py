@@ -34,7 +34,7 @@ if "추천 작업 Task" not in s:
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (selected) CraftAccent.copy(alpha = 0.14f) else CraftSurface
+                    containerColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface
                 ),
                 onClick = {
                     selectedTaskId = task.id
@@ -44,7 +44,7 @@ if "추천 작업 Task" not in s:
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(task.title, style = MaterialTheme.typography.titleSmall)
                     Text(task.summary, style = MaterialTheme.typography.bodySmall)
-                    if (selected) Text("선택됨 · " + task.capabilityNote, style = MaterialTheme.typography.labelSmall, color = CraftAccent)
+                    if (selected) Text("선택됨 · " + task.capabilityNote, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
