@@ -37,8 +37,38 @@ jobs:
           test -f CraftAnything-Android-Phase10.zip || { echo "::error::CraftAnything-Android-Phase10.zip not found in repository root."; exit 1; }
           unzip -q CraftAnything-Android-Phase10.zip -d .
           test -f craft-anything-android/app/build.gradle.kts
+          echo '--- Android manifest application tag ---'
+          grep -n '<application' craft-anything-android/app/src/main/AndroidManifest.xml || true
+          echo '--- MainActivity source for safe Compose integration ---'
+          find craft-anything-android/app/src/main -name 'MainActivity.kt' -print -exec sed -n '1,280p' {} \;
+          python3 scripts/apply_wecandog_branding.py
+          python3 scripts/install_wecandog_android_assets.py
+          python3 -m py_compile scripts/install_wecandog_android_assets.py
+          python3 -m py_compile scripts/apply_wecandog_branding.py
           python3 scripts/patch_android_beginner_ui.py
+          python3 scripts/patch_android_wecandog_visual_ui.py
+          python3 -m py_compile scripts/patch_android_wecandog_visual_ui.py
           python3 scripts/patch_android_project_builder.py
+          python3 -m pip install --quiet pillow
+          mkdir -p craft-anything-android/app/src/main/res/drawable-nodpi
+          python3 - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          src = Path("WECANDOG_01_LOADING.gif")
+          dst = Path("craft-anything-android/app/src/main/res/drawable-nodpi/wecandog_mascot_home.png")
+          if not src.exists():
+              raise SystemExit("WECANDOG loading mascot GIF missing")
+          with Image.open(src) as im:
+              im.seek(0)
+              frame = im.convert("RGBA")
+              frame.thumbnail((900, 900))
+              frame.save(dst, format="PNG", optimize=True)
+          print(f"Prepared WECANDOG mascot hero: {dst}")
+          PY
+          python3 scripts/patch_android_reference_home.py
+          python3 -m py_compile scripts/patch_android_reference_home.py
+          python3 scripts/patch_android_wecandog_loading.py
+          python3 -m py_compile scripts/patch_android_wecandog_loading.py
           python3 scripts/patch_android_rea_bridge.py
           python3 -m py_compile scripts/patch_android_rea_bridge.py
           node --check rea-android-bridge/server.mjs
@@ -48,6 +78,10 @@ jobs:
           python3 -m py_compile scripts/patch_android_visual_check.py
           python3 scripts/patch_android_local_task_model.py
           python3 -m py_compile scripts/patch_android_local_task_model.py
+          python3 scripts/patch_android_task_catalog.py
+          python3 -m py_compile scripts/patch_android_task_catalog.py
+          python3 scripts/patch_android_mobile_dev_studio.py
+          python3 -m py_compile scripts/patch_android_mobile_dev_studio.py
           python3 scripts/patch_android_recommend_ai.py
           python3 -m py_compile scripts/patch_android_recommend_ai.py
           echo 'Local MediaPipe task adapter patch validated.'
@@ -99,16 +133,6 @@ jobs:
                   if updated != original:
                       p.write_text(updated)
           PY
-      - name: Package extracted Android source for implementation review
-        run: |
-          tar -czf /tmp/craft-anything-android-source.tar.gz craft-anything-android
-      - name: Upload extracted Android source
-        uses: actions/upload-artifact@v4
-        with:
-          name: craft-anything-android-source
-          path: /tmp/craft-anything-android-source.tar.gz
-          retention-days: 3
-
       - name: Inspect Android source layout for local model integration
         run: |
           echo '--- source files ---'
@@ -174,16 +198,18 @@ jobs:
         run: ./gradlew --no-daemon :app:compileDebugKotlin
 
       - name: Build debug APK
+        if: github.event_name == 'workflow_dispatch'
         working-directory: upstream/apps/craft-anything-android
         run: ./gradlew --no-daemon assembleDebug
 
       - name: Upload debug APK
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: craft-anything-android-debug
           path: upstream/apps/craft-anything-android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 1
 
       - name: Build release APK
         if: github.event_name == 'workflow_dispatch'
@@ -197,4 +223,4 @@ jobs:
           name: craft-anything-android-release
           path: upstream/apps/craft-anything-android/app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 1
