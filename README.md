@@ -19,7 +19,7 @@ The repository currently contains the WECANDOG Android creator/analysis project.
 
 ## Build
 
-GitHub Actions builds the Android debug APK on every push and pull request, and builds the release APK on pushes to main or manual workflow runs.
+Pull requests and pushes to `main` run parser/native tests and Kotlin compilation only; they do not create APK artifacts. A manually dispatched final-build workflow creates one debug APK artifact, retained for one day. No intermediate APKs or extracted-source artifacts are uploaded.
 
 The workflow checks out the upstream parser source at a fixed commit so the same source revision is used for repeatable builds. It runs the upstream craft-anything-formats library tests before compiling the Android JNI libraries.
 
