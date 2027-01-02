@@ -136,8 +136,9 @@ internal fun MobileDevStudioScreen(
                                         "명령 실행 시간 초과(10초).\n"
                                     } else {
                                         log.inputStream().use { input ->
-                                            val bytes = input.readNBytes(32 * 1024)
-                                            String(bytes, Charsets.UTF_8) + if (log.length() > bytes.size) "\n[출력 32KiB 제한]" else ""
+                                            val bytes = ByteArray(32 * 1024)
+                                            val count = input.read(bytes).coerceAtLeast(0)
+                                            String(bytes, 0, count, Charsets.UTF_8) + if (log.length() > count) "\n[출력 32KiB 제한]" else ""
                                         } + "\n종료 코드: ${process.exitValue()}\n"
                                     }
                                 }
