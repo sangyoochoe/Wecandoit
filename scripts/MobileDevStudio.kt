@@ -134,7 +134,7 @@ internal fun MobileDevStudioScreen(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("내장 터미널", style = MaterialTheme.typography.titleMedium)
-                    TextButton(onClick = { terminalOutput = "터미널 출력이 초기화되었습니다.\\n" }, enabled = !busy) {
+                    TextButton(onClick = { terminalOutput = "터미널 출력이 초기화되었습니다.\n" }, enabled = !busy) {
                         Text("출력 지우기")
                     }
                 }
