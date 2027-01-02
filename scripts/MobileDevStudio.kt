@@ -23,6 +23,7 @@ internal fun MobileDevStudioScreen(
     val root = remember(activity) { File(activity.filesDir, "generated-project") }
     val scope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(emptyList<File>()) }
+    var fileQuery by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<File?>(null) }
     var editorText by remember { mutableStateOf("") }
     var command by remember { mutableStateOf("pwd && ls -la") }
@@ -42,6 +43,9 @@ internal fun MobileDevStudioScreen(
         }
     }
     LaunchedEffect(root) { refresh() }
+    val visibleEntries = entries.filter {
+        it.relativeTo(root).invariantSeparatorsPath.contains(fileQuery.trim(), ignoreCase = true)
+    }
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -53,12 +57,20 @@ internal fun MobileDevStudioScreen(
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("프로젝트 파일", style = MaterialTheme.typography.titleMedium)
                 Text(if (root.exists()) root.absolutePath else "아직 생성된 프로젝트가 없습니다.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = fileQuery,
+                    onValueChange = { fileQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("파일 이름 또는 경로 검색") }
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { refresh(); status = "파일 목록을 새로 고쳤습니다." }) { Text("새로고침") }
                     Button(onClick = onOpenBuilder) { Text("AI로 앱 만들기") }
                 }
                 if (entries.isEmpty()) Text("파일이 없습니다. 먼저 AI 앱 제작에서 프로젝트를 생성하세요.", style = MaterialTheme.typography.bodySmall)
-                entries.forEach { file ->
+                else if (visibleEntries.isEmpty()) Text("검색 결과가 없습니다.", style = MaterialTheme.typography.bodySmall)
+                visibleEntries.forEach { file ->
                     val relative = file.relativeTo(root).invariantSeparatorsPath
                     TextButton(
                         onClick = {
@@ -120,7 +132,12 @@ internal fun MobileDevStudioScreen(
         }
         Card {
             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("내장 터미널", style = MaterialTheme.typography.titleMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("내장 터미널", style = MaterialTheme.typography.titleMedium)
+                    TextButton(onClick = { terminalOutput = "터미널 출력이 초기화되었습니다.\\n" }, enabled = !busy) {
+                        Text("출력 지우기")
+                    }
+                }
                 Text("명령은 WECANDOG 앱의 개인 프로젝트 폴더를 기준으로 실행됩니다. 루트 권한이나 Termux 패키지 저장소를 제공하는 것은 아닙니다.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = command,
