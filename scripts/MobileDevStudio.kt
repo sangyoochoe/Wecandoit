@@ -61,15 +61,20 @@ internal fun MobileDevStudioScreen(
                     val relative = file.relativeTo(root).invariantSeparatorsPath
                     TextButton(
                         onClick = {
-                            selected = file
-                            editorText = runCatching {
+                            val opened = runCatching {
                                 require(file.canonicalPath.startsWith(root.canonicalPath + File.separator)) { "프로젝트 폴더 밖의 파일은 열 수 없습니다." }
                                 require(file.length() <= 512 * 1024) { "512KiB 이하의 텍스트 파일만 편집할 수 있습니다." }
                                 val content = file.readText()
                                 require(!content.contains('\u0000')) { "바이너리 파일은 편집할 수 없습니다." }
                                 content
-                            }.getOrElse { "파일을 열 수 없습니다: ${it.message}" }
-                            status = "열림: $relative"
+                            }
+                            opened.onSuccess { content ->
+                                selected = file
+                                editorText = content
+                                status = "열림: $relative"
+                            }.onFailure { error ->
+                                status = "파일을 열 수 없습니다: ${error.message}"
+                            }
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
