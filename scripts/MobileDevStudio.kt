@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -138,23 +139,33 @@ internal fun MobileDevStudioScreen(
                             val result = withContext(Dispatchers.IO) {
                                 runCatching {
                                     root.mkdirs()
-                                    val log = File(activity.cacheDir, "dev-studio-terminal.log")
                                     val process = ProcessBuilder("/system/bin/sh", "-c", cmd)
                                         .directory(root)
                                         .redirectErrorStream(true)
-                                        .redirectOutput(log)
                                         .start()
+                                    val captured = ByteArrayOutputStream(32 * 1024)
+                                    var truncated = false
+                                    val reader = Thread {
+                                        process.inputStream.use { input ->
+                                            val buffer = ByteArray(4096)
+                                            while (true) {
+                                                val count = input.read(buffer)
+                                                if (count < 0) break
+                                                val remaining = 32 * 1024 - captured.size()
+                                                if (remaining > 0) captured.write(buffer, 0, minOf(count, remaining))
+                                                if (count > remaining) truncated = true
+                                            }
+                                        }
+                                    }.apply { isDaemon = true; start() }
                                     val finished = process.waitFor(10, TimeUnit.SECONDS)
                                     if (!finished) {
                                         process.destroyForcibly()
-                                        "명령 실행 시간 초과(10초).\n"
-                                    } else {
-                                        log.inputStream().use { input ->
-                                            val bytes = ByteArray(32 * 1024)
-                                            val count = input.read(bytes).coerceAtLeast(0)
-                                            String(bytes, 0, count, Charsets.UTF_8) + if (log.length() > count) "\n[출력 32KiB 제한]" else ""
-                                        } + "\n종료 코드: ${process.exitValue()}\n"
+                                        process.waitFor(1, TimeUnit.SECONDS)
                                     }
+                                    reader.join(1000)
+                                    String(captured.toByteArray(), Charsets.UTF_8) +
+                                        (if (truncated) "\n[출력 32KiB 제한]" else "") +
+                                        (if (finished) "\n종료 코드: ${process.exitValue()}\n" else "\n명령 실행 시간 초과(10초).\n")
                                 }
                             }
                             terminalOutput = (terminalOutput + result.getOrElse { "실행 오류: ${it.message}\n" }).takeLast(16000)
